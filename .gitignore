@@ -1,0 +1,15 @@
+__pycache__/
+.venv/
+.env
+
+# Generated files
+index.html
+archives/
+error.log
+
+# Temporary / OS files
+.DS_Store
+Thumbs.db
+
+# If models.txt contains model lists or temporary output
+models.txt

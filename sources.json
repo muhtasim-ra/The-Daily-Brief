@@ -1,0 +1,10 @@
+{
+    "BBC": "http://feeds.bbci.co.uk/news/world/rss.xml",
+    "CNN": "http://rss.cnn.com/rss/edition_world.rss",
+    "Al Jazeera": "https://www.aljazeera.com/xml/rss/all.xml",
+    "DW News": "https://rss.dw.com/rdf/rss-en-world",
+    "Fox News": "https://moxie.foxnews.com/google-publisher/world.xml",
+    "The Wall Street Journal": "https://feeds.a.dj.com/rss/RSSWorldNews.xml",
+    "CBS": "https://www.cbsnews.com/latest/rss/world",
+    "The New York Times": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"
+}
