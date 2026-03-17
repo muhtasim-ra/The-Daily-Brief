@@ -21,7 +21,7 @@ A personalized, classic newspaper-style automated news aggregator powered by Goo
 1. Clone this repository or download the ZIP.
    ```bash
    git clone https://github.com/muhtasim-ra/The-Daily-Brief.git
-   cd TheDailyBrief
+   cd The-Daily-Brief
    ```
 
 2. (Optional but recommended) Create a virtual environment:
