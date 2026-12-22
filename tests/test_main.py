@@ -167,19 +167,20 @@ def test_config_is_complete():
         assert all(url.startswith("https://") for url in section["feeds"].values())
 
 
-def wiki(mime="image/jpeg", props=None, image="A_b.jpg", wikidata=None):
+def wiki(mime="image/jpeg", props=None, image="A_b.jpg", wikidata=None, kind="Q5"):
     page = {"title": "Oscar Piastri", "pageprops": {"wikibase_item": "Q1", **(props or {})}}
     if image:
         page["pageimage"] = image
 
-    def info(kind):
-        return [{"mime": kind, "thumburl": "https://upload/a.jpg", "descriptionurl": "https://commons/A", "extmetadata": {
+    def info(mime):
+        return [{"mime": mime, "thumburl": "https://upload/a.jpg", "descriptionurl": "https://commons/A", "extmetadata": {
             "Artist": {"value": "<a href='x'>Jo</a>"}, "LicenseShortName": {"value": "CC BY 4.0"},
             "LicenseUrl": {"value": "https://cc/by"}}}]
 
     def answer(url, params=None):
         if url == main.WIKIDATA_API:
             claims = {"P18": [{"mainsnak": {"datavalue": {"value": wikidata}}}]} if wikidata else {}
+            claims["P31"] = [{"mainsnak": {"datavalue": {"value": {"id": kind}}}}]
             return {"entities": {"Q1": {"claims": claims}}}
         if url == main.WIKIPEDIA_API:
             return {"query": {"redirects": [{"from": "O Piastri", "to": "Oscar Piastri"}], "pages": [page]}}
@@ -218,8 +219,9 @@ def test_photo_has_credit_and_licence(monkeypatch):
     assert (photo["subject"], photo["author"], photo["license"]) == ("Oscar Piastri", "Jo", "CC BY 4.0")
 
 
-@pytest.mark.parametrize("answer", [wiki(mime="image/svg+xml"), wiki(props={"disambiguation": ""}), wiki(image=None)])
-def test_logos_ambiguous_titles_and_missing_pictures_are_refused(monkeypatch, answer):
+@pytest.mark.parametrize("answer", [wiki(mime="image/svg+xml"), wiki(props={"disambiguation": ""}), wiki(image=None),
+                                    wiki(kind="Q6256")])
+def test_logos_ambiguous_titles_missing_pictures_and_countries_are_refused(monkeypatch, answer):
     monkeypatch.setattr(main, "get_json", answer)
     assert main.find_photos(["Oscar Piastri"]) == {}
 

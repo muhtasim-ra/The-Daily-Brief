@@ -36,9 +36,8 @@
         .lead { grid-column: 1 / -1; padding-bottom: 28px; border-bottom: 1px solid var(--hair); }
         .lead.pictured { display: grid; grid-template-columns: 1.15fr 1fr; gap: 0 36px; align-items: start; }
         figure { margin: 0 0 14px; }
-        figure img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: center 20%; background: #ebe5da; }
+        figure img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; object-position: center 12%; background: #ebe5da; }
         .lead figure { margin: 0; }
-        .lead figure img { aspect-ratio: 3 / 2; }
         figcaption { color: var(--soft); font-size: .8rem; line-height: 1.4; margin-top: 5px; overflow-wrap: anywhere; }
         .rates { display: flex; flex-wrap: wrap; border: 1px solid var(--rule); margin: 0 0 6px; }
         .rates div { flex: 1 1 0; min-width: 96px; padding: 12px 14px; text-align: center; border-left: 1px solid var(--hair); }
@@ -114,6 +113,15 @@
         </footer>
     </div>
     <script>
+        // A photo that can't be loaded leaves no empty box behind.
+        document.querySelectorAll("figure img").forEach(function (img) {
+            function drop() {
+                img.closest("article").classList.remove("pictured");
+                img.closest("figure").remove();
+            }
+            img.addEventListener("error", drop);
+        });
+
         // If the morning run stops working, the old page says so instead of passing for today's.
         var hours = (Date.now() / 1000 - {{ built_at }}) / 3600;
         if (hours > 30) {
