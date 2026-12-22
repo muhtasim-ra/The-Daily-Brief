@@ -286,16 +286,17 @@ def drafts(*headlines):
     return [{"headline": h, "summary": "Old text.", "articles": [article(1)], "sources": []} for h in headlines]
 
 
-def checked(number, headline, summary="New text.", supported=True):
-    return {"number": number, "mistakes": "x", "headline": headline, "summary": summary, "supported": supported}
+def checked(number, headline, summary="New text.", supported=True, mistakes="x"):
+    return {"number": number, "mistakes": mistakes, "headline": headline, "summary": summary, "supported": supported}
 
 
 def test_the_check_corrects_and_removes_stories():
     client = FakeClient(api_error(503), {"stories": [checked(1, "Right"), checked(2, "Two", supported=False),
-                                                     checked(3, "Three", "It was in 2025.")]})
+                                                     checked(3, "Three", "It was in 2025."),
+                                                     checked(4, "Reworded", mistakes="None.")]})
     models = ["busy", "spare"]
-    result = main.check_stories(client, models, drafts("Wrong", "Two", "Three", "Not answered"))
-    assert [(s["headline"], s["summary"]) for s in result] == [("Right", "New text."), ("Not answered", "Old text.")]
+    result = main.check_stories(client, models, drafts("Wrong", "Two", "Three", "Fine", "Not answered"))
+    assert [(s["headline"], s["summary"]) for s in result] == [("Right", "New text."), ("Fine", "Old text."), ("Not answered", "Old text.")]
     assert models == ["spare", "busy"]
 
 
@@ -308,3 +309,10 @@ def test_stories_stay_when_nobody_can_check_them():
 
 def test_text_with_bangla_letters_is_removed():
     assert main.drop_unsupported_numbers("Shops burned in Uজিরপুর. Can Çelik and José spoke.", [article(1)], 2026) == "Can Çelik and José spoke."
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("One. Two referenced child [&#8230;]", "One."), ("One. Two [...]", "One."), ("Only half a sentence...", "Only half a sentence"),
+    ("One. Two.", "One. Two."), ("A. " + "b" * 2000, "A.")])
+def test_a_cut_off_sentence_is_left_out(text, expected):
+    assert main.entry_text({"summary": text}) == expected

@@ -101,9 +101,14 @@ def clean_text(raw):
 
 
 def entry_text(entry):
-    """The longest text the feed gives for a story."""
+    """The longest text the feed gives for a story, without a last sentence that is cut off."""
     parts = [entry.get("summary", "")] + [c.get("value", "") for c in entry.get("content", [])]
-    return max((clean_text(p) for p in parts), key=len)[:SNIPPET_LENGTH]
+    full = max((clean_text(p) for p in parts), key=len)
+    text = re.sub(r"\s*(\[(\.\.\.|…)\]|\.\.\.|…)$", "", full[:SNIPPET_LENGTH])
+    if text != full:
+        whole_sentences = re.match(r".*[.!?।][\"'”’]?(?=\s)", text)
+        text = whole_sentences[0] if whole_sentences else text
+    return text
 
 
 def fetch_feed(name, url, max_age_hours, now=None):
@@ -218,12 +223,17 @@ For each story, compare every statement in the headline and summary with its sou
   such as a trial or a ruling? Otherwise remove the date.
 - Numbers: does each number measure what the story says it measures? Never present figures that
   measure different things as a range or a disagreement. Do the sums behind words like "over half".
-- Order and place: first, second, home, away, who won.
+- Order and place: first, second, home, away, who won. "First Test win in years" does not mean that
+  it was the first Test of the series.
 - People: who did, said or was accused of what. Say who makes an accusation.
 - Causes: does an article itself say that one thing led to another?
 - Separate events must not be told as one event.
 - The headline must describe the same event as the summary, and claim no more than the articles do.
 - Write everything in English letters.
+
+These are not mistakes: a fact that only one of the articles states, a missing detail, or wording
+you would have chosen differently. If one article is older than another, the newest development
+counts: a bill that one article calls passed by Congress was passed, even if another calls it proposed.
 
 Then answer for every story:
 - number: the story's number.
@@ -369,12 +379,13 @@ def check_stories(client, models, stories, deadline=float("inf")):
     if not answer:
         print("    [!] not checked")
         return stories
+    print(f"    checked by {model}")
     year = datetime.date.today().year
     checked = {c.number: c for c in answer.stories}
     result = []
     for number, story in enumerate(stories, 1):
         check = checked.get(number)
-        if check:
+        if check and (not check.supported or check.mistakes.strip(" .").lower() != "none"):
             headline, summary = check.headline.strip(), drop_unsupported_numbers(check.summary, story["articles"], year)
             if not check.supported or not headline or not summary or not in_english_letters(headline):
                 print(f"    removed: {story['headline']} ({check.mistakes})")
@@ -675,13 +686,14 @@ def build(config):
     now = datetime.datetime.now(ZoneInfo(config["timezone"]))
     deadline = time.time() + AI_BUDGET
     try:
+        checkers = list(models)  # its own order: checking starts with the best model again
         sections = [build_section(client, models, section, deadline) for section in config["sections"]]
         # Checking comes after all the writing, so a slow day costs the check and not whole sections.
         print("\nChecking the stories against their sources")
         for section in sections:
             if section["stories"] and not section["note"]:
                 print(f"  {section['name']}")
-                section["stories"] = check_stories(client, models, section["stories"], deadline)
+                section["stories"] = check_stories(client, checkers, section["stories"], deadline)
     except KeyRejected as e:
         sys.exit(f"\nThis key does NOT work. Google's answer: {e}\nMake a new one at https://aistudio.google.com/apikey")
     if not any(s["stories"] for s in sections):
