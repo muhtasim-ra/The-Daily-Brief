@@ -167,7 +167,7 @@ def test_config_is_complete():
         assert all(url.startswith("https://") for url in section["feeds"].values())
 
 
-def wiki(mime="image/jpeg", props=None, image="A_b.jpg", wikidata=None, kind="Q5"):
+def wiki(mime="image/jpeg", props=None, image="A_b.jpg", wikidata=None, kind="Q5", known_by="P569"):
     page = {"title": "Oscar Piastri", "pageprops": {"wikibase_item": "Q1", **(props or {})}}
     if image:
         page["pageimage"] = image
@@ -180,6 +180,7 @@ def wiki(mime="image/jpeg", props=None, image="A_b.jpg", wikidata=None, kind="Q5
     def answer(url, params=None):
         if url == main.WIKIDATA_API:
             claims = {"P18": [{"mainsnak": {"datavalue": {"value": wikidata}}}]} if wikidata else {}
+            claims[known_by] = [{}]
             claims["P31"] = [{"mainsnak": {"datavalue": {"value": {"id": kind}}}}]
             return {"entities": {"Q1": {"claims": claims}}}
         if url == main.WIKIPEDIA_API:
@@ -195,7 +196,7 @@ def test_a_logo_is_replaced_by_the_wikidata_photo(monkeypatch):
 
 
 @pytest.mark.parametrize("subject,expected", [
-    ("Oscar Piastri", True), ("McLaren", True), ("Lando Norris", False), ("Stock exchange", False), ("Max Verstappen", False)])
+    ("Oscar Piastri", True), ("McLaren", True), ("McLaren F.C.", True), ("Lando Norris", False), ("Stock exchange", False), ("Max Verstappen", False)])
 def test_photo_subject_must_be_named_early_with_the_same_capitals(subject, expected):
     story = {"headline": "Piastri talks to the Dhaka Stock Exchange", "summary": "The McLaren driver spoke. Max Verstappen did not."}
     assert main.is_named_in(subject, story) is expected
@@ -220,8 +221,8 @@ def test_photo_has_credit_and_licence(monkeypatch):
 
 
 @pytest.mark.parametrize("answer", [wiki(mime="image/svg+xml"), wiki(props={"disambiguation": ""}), wiki(image=None),
-                                    wiki(kind="Q6256")])
-def test_logos_ambiguous_titles_missing_pictures_and_countries_are_refused(monkeypatch, answer):
+                                    wiki(kind="Q6256"), wiki(known_by="P279")])
+def test_logos_ambiguous_titles_missing_pictures_and_countries_and_general_ideas_are_refused(monkeypatch, answer):
     monkeypatch.setattr(main, "get_json", answer)
     assert main.find_photos(["Oscar Piastri"]) == {}
 
