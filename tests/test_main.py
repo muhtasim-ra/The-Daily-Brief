@@ -93,6 +93,17 @@ def test_links_come_from_the_feeds_and_unsourced_stories_are_dropped():
         [{"name": "A", "url": "https://a/1"}], [{"name": "B", "url": "https://a/2"}]]
 
 
+def test_sentences_with_numbers_the_articles_lack_are_removed():
+    source = {**article(1), "text": "The club was fined 80,000 pounds over the 2023 final."}
+    keep = "The club was fined £80,000. The case began at the 2023 final."
+    assert main.drop_unsupported_numbers(keep + " It follows a 2021 incident.", [source], 2026) == keep
+
+
+def test_later_sections_are_told_what_is_already_covered():
+    assert "- Chip exports restricted" in main.build_prompt(SECTION, [article(1)], ["Chip exports restricted"])
+    assert "already have these" not in main.build_prompt(SECTION, [article(1)])
+
+
 def test_a_busy_model_is_skipped_at_once_and_tried_last_from_then_on():
     client = FakeClient(api_error(503), reply([1]), reply([1]))
     models = ["busy", "spare"]
