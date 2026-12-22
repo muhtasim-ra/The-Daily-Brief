@@ -293,7 +293,13 @@ def drop_unsupported_numbers(summary, articles, year):
     """Remove sentences with a year or number that none of the story's articles contain."""
     known = numbers_in(" ".join(f"{a['title']} {a['text']}" for a in articles)) | {str(year)}
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z\"'“‘])", summary.strip())
-    return " ".join(s for s in sentences if numbers_in(s) <= known and in_english_letters(s))
+    return " ".join(s for s in sentences if numbers_in(s) <= known and in_english_letters(s)
+                    and money_ranges(s) <= money_ranges(" ".join(f"{a['title']}. {a['text']}" for a in articles)))
+
+
+def money_ranges(text):
+    """Pairs like "$13 billion to $20 billion". The AI likes to make one out of two unrelated amounts."""
+    return set(re.findall(r"\$(\d[\d.,]*)(?: [mbt]\w+llion)? ?(?:to|and|-|–) ?\$?(\d[\d.,]*) [mbt]\w+llion", text))
 
 
 def in_english_letters(text):

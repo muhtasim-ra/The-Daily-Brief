@@ -325,3 +325,10 @@ def test_text_with_bangla_letters_is_removed():
     ("One. Two.", "One. Two."), ("A. " + "b" * 2000, "A.")])
 def test_a_cut_off_sentence_is_left_out(text, expected):
     assert main.entry_text({"summary": text}) == expected
+
+
+def test_an_invented_money_range_is_removed():
+    source = {**article(1), "text": "Shares worth $2 billion. Deposits reached $13 billion, and the pledge could top $20 billion."}
+    text = "Musk gave shares. Deposits reached $13 billion to $20 billion. Reports vary between $13 billion and $20 billion."
+    assert main.drop_unsupported_numbers(text, [source], 2026) == "Musk gave shares."
+    assert main.drop_unsupported_numbers("It costs $13 to $20 billion.", [{**source, "text": "Cost: $13 billion to $20 billion"}], 2026)
