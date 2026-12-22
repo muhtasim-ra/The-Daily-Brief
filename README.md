@@ -1,11 +1,16 @@
 # The Daily Brief
 
-A personal daily newspaper. It collects the latest stories from news agencies' public feeds, groups reports of the same event, and has Google's Gemini write a short, neutral summary of each. You get one page with a section for each genre you follow.
+A personal daily newspaper. It collects the latest stories from news agencies' public feeds, groups reports of the same event, and has Google's Gemini write a short, neutral summary of each.
 
-The current sections are **International Politics, Technology, Football and Formula 1**.
+The current topics are **World, Bangladesh, Business, Technology, Science, Health, Football, Cricket, Formula 1 and Entertainment**. Business also shows what a US dollar, a euro and a Saudi riyal cost in taka.
 
-- Only fresh stories are used: the last 30 hours, or 48 for Formula 1.
+Each reader picks the topics they want and sees only those. The choice is saved in their own browser, so there are no accounts and the page collects nothing about them. A story that belongs to two chosen topics is shown once.
+
+- Only fresh stories are used: the last 30 hours, or 48 for quieter topics such as Science and Formula 1.
 - Every "Read more" link comes from the feed itself, never from the AI.
+- Photos are free-to-use file photos from Wikimedia Commons, with credit. News agencies' own photos are not used, because they need permission.
+- The page is laid out like an old printed newspaper, with black-and-white photos. `share.png` is the preview picture that LinkedIn and X show with the link.
+- A sentence with a year or number that is not in its sources is removed.
 - Feeds that fail are listed at the bottom of the page.
 - If the AI is unavailable, the section shows the agencies' own headlines instead.
 - If the morning run stops working, the old page says that it is old.
@@ -49,7 +54,7 @@ It starts around 5:17 AM Dhaka time. GitHub pauses scheduled runs in a public re
 
 ## Change what it covers
 
-Everything is in `sources.json`. Each section has a name, the number of stories, the maximum age of a story, a `focus` that tells the AI what belongs there, and its feeds. After a change, test the feeds with:
+Everything is in `sources.json`. Each section has a name, the number of stories, the maximum age of a story, a `focus` that tells the AI what belongs there, and its feeds. A section can also have `rates`. After a change, test the feeds with:
 
 ```bash
 python main.py --check-feeds

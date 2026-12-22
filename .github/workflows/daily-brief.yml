@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     outputs:
       pages: ${{ steps.pages.outputs.on }}
     steps:
@@ -44,7 +44,7 @@ jobs:
         run: |
           pip install -q -r requirements.txt
           python main.py
-          mkdir site && cp index.html site/
+          mkdir site && cp index.html share.png site/
 
       - name: Say that nothing was published
         if: steps.pages.outputs.on != 'true'

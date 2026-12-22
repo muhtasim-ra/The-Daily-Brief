@@ -53,7 +53,7 @@ def api_error(code, message="problem"):
 
 
 def reply(*id_lists):
-    return {"stories": [{"headline": f"H{i}", "summary": "S.", "article_ids": ids} for i, ids in enumerate(id_lists)]}
+    return {"stories": [{"headline": f"Unique{i} headline{i} number{i}", "summary": "S.", "article_ids": ids, "photo_subjects": []} for i, ids in enumerate(id_lists)]}
 
 
 @pytest.fixture(autouse=True)
@@ -91,6 +91,23 @@ def test_links_come_from_the_feeds_and_unsourced_stories_are_dropped():
     stories = main.summarize(client, ["m"], SECTION, [article(1), article(2, "B")])
     assert [s["sources"] for s in stories] == [
         [{"name": "A", "url": "https://a/1"}], [{"name": "B", "url": "https://a/2"}]]
+
+
+def test_sentences_with_numbers_the_articles_lack_are_removed():
+    source = {**article(1), "text": "The club was fined 80,000 pounds over the 2023 final."}
+    keep = "The club was fined £80,000. The case began at the 2023 final."
+    assert main.drop_unsupported_numbers(keep + " It follows a 2021 incident.", [source], 2026) == keep
+
+
+def test_repeats_across_sections_are_noted_by_headline_or_link():
+    def section(name, headline, link):
+        return {"id": name, "stories": [{"headline": headline, "sources": [{"url": link}]}]}
+    sections = [section("world", "Congress passes chip export limits", "https://a/1"),
+                section("business", "Chip export limits passed by Congress", "https://b/1"),
+                section("technology", "Something else entirely", "https://b/1"),
+                section("football", "Villa beat Chelsea", "https://c/1")]
+    main.mark_repeats(sections)
+    assert [s["stories"][0]["repeats"] for s in sections] == [[], ["world"], ["business"], []]
 
 
 def test_a_busy_model_is_skipped_at_once_and_tried_last_from_then_on():
@@ -134,6 +151,7 @@ def test_page_escapes_text_and_lists_missing_feeds():
 def test_nothing_collected_keeps_the_last_page(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "x")
     monkeypatch.setattr(main, "fetch_section", lambda s: ([], ["A returned no stories"]))
+    monkeypatch.setattr(main, "fetch_rates", lambda wanted: None)
     monkeypatch.setattr(main, "save", lambda *a: pytest.fail("page was overwritten"))
     with pytest.raises(SystemExit):
         main.build(main.load_config())
@@ -151,5 +169,109 @@ def test_config_is_complete():
     config = main.load_config()
     assert config["timezone"] and config["models"]
     for section in config["sections"]:
-        assert set(SECTION) == set(section)
+        assert set(section) - {"rates"} == set(SECTION)
         assert all(url.startswith("https://") for url in section["feeds"].values())
+
+
+def wiki(mime="image/jpeg", props=None, image="A_b.jpg", wikidata=None, kind="Q5", known_by="P569"):
+    page = {"title": "Oscar Piastri", "pageprops": {"wikibase_item": "Q1", **(props or {})}}
+    if image:
+        page["pageimage"] = image
+
+    def info(mime):
+        return [{"mime": mime, "thumburl": "https://upload/a.jpg", "descriptionurl": "https://commons/A", "extmetadata": {
+            "Artist": {"value": "<a href='x'>Jo</a>"}, "LicenseShortName": {"value": "CC BY 4.0"},
+            "LicenseUrl": {"value": "https://cc/by"}}}]
+
+    def answer(url, params=None):
+        if url == main.WIKIDATA_API:
+            claims = {"P18": [{"mainsnak": {"datavalue": {"value": wikidata}}}]} if wikidata else {}
+            claims[known_by] = [{}]
+            claims["P31"] = [{"mainsnak": {"datavalue": {"value": {"id": kind}}}}]
+            return {"entities": {"Q1": {"claims": claims}}}
+        if url == main.WIKIPEDIA_API:
+            return {"query": {"redirects": [{"from": "O Piastri", "to": "Oscar Piastri"}], "pages": [page]}}
+        return {"query": {"pages": [{"title": "File:A b.jpg", "imageinfo": info(mime)},
+                                    {"title": "File:Office.jpg", "imageinfo": info("image/jpeg")}]}}
+    return answer
+
+
+def test_a_logo_is_replaced_by_the_wikidata_photo(monkeypatch):
+    monkeypatch.setattr(main, "get_json", wiki(mime="image/svg+xml", wikidata="Office.jpg"))
+    assert "Oscar Piastri" in main.find_photos(["Oscar Piastri"])
+
+
+@pytest.mark.parametrize("subject,expected", [
+    ("Oscar Piastri", True), ("McLaren", True), ("McLaren F.C.", True), ("Lando Norris", False), ("Stock exchange", False), ("Max Verstappen", False)])
+def test_photo_subject_must_be_named_early_with_the_same_capitals(subject, expected):
+    story = {"headline": "Piastri talks to the Dhaka Stock Exchange", "summary": "The McLaren driver spoke. Max Verstappen did not."}
+    assert main.is_named_in(subject, story) is expected
+
+
+def test_repeats_are_dropped():
+    covered = ["Selim Barkat Elected New Chairman of Dhaka Stock Exchange", "14 Banks and Financial Institutions Hit by Cyberattacks"]
+    assert main.is_repeat("Bangladesh Bank Reports Cyberattacks on Twelve Banks and Financial Institutions", covered)
+    assert not main.is_repeat("Dhaka Stock Exchange Targets $200 Billion Market Capitalisation by 2031", covered)
+
+
+def test_a_thin_section_is_tried_on_the_next_model():
+    section = {**SECTION, "stories": 3}
+    client = FakeClient(reply([1]), reply([1], [1]))
+    assert len(main.summarize(client, ["lazy", "better"], section, [article(1)])) == 2
+
+
+def test_photo_has_credit_and_licence(monkeypatch):
+    monkeypatch.setattr(main, "get_json", wiki())
+    photo = main.find_photos(["O Piastri"])["O Piastri"]
+    assert (photo["subject"], photo["author"], photo["license"]) == ("Oscar Piastri", "Jo", "CC BY 4.0")
+
+
+@pytest.mark.parametrize("answer", [wiki(mime="image/svg+xml"), wiki(props={"disambiguation": ""}), wiki(image=None),
+                                    wiki(kind="Q6256"), wiki(known_by="P279")])
+def test_logos_ambiguous_titles_missing_pictures_and_countries_and_general_ideas_are_refused(monkeypatch, answer):
+    monkeypatch.setattr(main, "get_json", answer)
+    assert main.find_photos(["Oscar Piastri"]) == {}
+
+
+def test_photos_need_a_named_subject_and_are_not_repeated(monkeypatch):
+    monkeypatch.setattr(main, "find_photos", lambda subjects: {s: {"page": s} for s in subjects})
+    stories = [{"headline": "Piastri wins", "summary": "Oscar Piastri won.", "photo_subjects": [s, "Oscar Piastri"]}
+               for s in ("Lando Norris", "Max Verstappen")]
+    main.add_photos([{"stories": stories}])
+    assert [s["photo"] for s in stories] == [{"page": "Oscar Piastri"}, None]
+
+
+def test_a_photo_service_failure_leaves_the_story_without_a_photo(monkeypatch):
+    def fail(url, params=None):
+        raise requests.ConnectionError()
+    monkeypatch.setattr(main, "get_json", fail)
+    stories = [{"headline": "Oscar Piastri wins", "summary": "", "photo_subjects": ["Oscar Piastri"]}]
+    main.add_photos([{"stories": stories}])
+    assert stories[0]["photo"] is None
+    assert main.fetch_rates({"to": "BDT", "from": ["USD"]}) is None
+
+
+def test_rates_are_taka_per_foreign_unit(monkeypatch):
+    monkeypatch.setattr(main, "get_json", lambda url: {
+        "time_last_update_unix": 1797897751, "rates": {"USD": 1, "BDT": 125.0, "EUR": 0.8, "SAR": 3.75}})
+    rates = main.fetch_rates({"to": "BDT", "from": ["USD", "EUR", "SAR"]})
+    assert [r["value"] for r in rates["list"]] == ["125.00", "156.25", "33.33"]
+    assert rates["date"] == "22 December 2026"
+
+
+def test_bangla_digits_count_as_the_same_number():
+    source = {**article(1), "text": "২০২৪ সালে ১,২৫০ জন"}
+    text = "In 2024 there were 1,250 people."
+    assert main.drop_unsupported_numbers(text, [source], 2026) == text
+
+
+def test_running_out_of_time_stops_asking_the_ai():
+    client = FakeClient()
+    with pytest.raises(main.SummaryFailed):
+        main.summarize(client, ["m"], SECTION, [article(1)], deadline=0)
+    assert client.calls == []
+
+
+def test_bangla_thousands_and_lakhs_in_words_are_understood():
+    assert "19843" in main.numbers_in("এইচআইভি শনাক্ত ১৯ হাজার ৮৪৩ জন")
+    assert "250000" in main.numbers_in("২ লাখ ৫০ হাজার টাকা")
