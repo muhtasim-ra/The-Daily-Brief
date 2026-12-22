@@ -3,157 +3,95 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>The Daily Brief</title>
-    <style>
-        :root {
-            --paper-bg: #fdfaf6;
-            --ink-color: #1a1a1a;
-            --border-color: #333;
-        }
-        body {
-            background-color: var(--paper-bg);
-            color: var(--ink-color);
-            font-family: "Playfair Display", "Times New Roman", Times, serif;
-            margin: 0;
-            padding: 0;
-            line-height: 1.6;
-        }
-        .header {
-            text-align: center;
-            border-bottom: 5px double var(--border-color);
-            padding: 30px 0 10px 0;
-            margin-bottom: 30px;
-        }
-        .header h1 {
-            font-size: 5rem;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            margin: 0;
-            font-weight: 900;
-            line-height: 1;
-        }
-        .header .subtitle {
-            font-size: 1.2rem;
-            font-style: italic;
-            margin-top: 10px;
-            color: #444;
-        }
-        .header .date {
-            font-size: 1rem;
-            font-weight: bold;
-            border-top: 1px solid var(--border-color);
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            justify-content: space-between;
-            padding: 5px 20px;
-            margin-top: 20px;
-            text-transform: uppercase;
-            font-family: "Courier New", Courier, monospace;
-        }
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-            padding: 0 40px;
-            column-count: 3;
-            column-gap: 50px;
-            column-rule: 1px solid #ccc;
-        }
-        @media (max-width: 1024px) {
-            .container { column-count: 2; }
-        }
-        @media (max-width: 768px) {
-            .container { column-count: 1; padding: 0 20px;}
-        }
-        .article {
-            break-inside: avoid;
-            margin-bottom: 40px;
-            padding-bottom: 0px;
-        }
-        .article-title {
-            font-size: 2.2rem;
-            font-weight: 900;
-            line-height: 1.1;
-            margin-bottom: 12px;
-            text-align: left;
-        }
-        
-        /* Make the first headline pop */
-        .article:first-child .article-title {
-            font-size: 3rem;
-            text-align: center;
-        }
-
-        .article-meta {
-            font-size: 0.85rem;
-            font-family: Arial, Helvetica, sans-serif;
-            text-transform: uppercase;
-            border-bottom: 2px solid var(--border-color);
-            padding-bottom: 8px;
-            margin-bottom: 15px;
-            font-weight: bold;
-            color: #555;
-        }
-        .article-content {
-            font-size: 1.15rem;
-            text-align: justify;
-            text-indent: 20px;
-        }
-        .article-content::first-letter {
-            font-size: 3.5rem;
-            float: left;
-            line-height: 0.8;
-            margin-right: 8px;
-            margin-top: 5px;
-            font-weight: bold;
-        }
-        .footer {
-            border-top: 4px double var(--border-color);
-            text-align: center;
-            padding: 30px 0;
-            margin-top: 60px;
-            font-family: Arial, Helvetica, sans-serif;
-            font-size: 0.9rem;
-            color: #666;
-            background: #f4f1eb;
-        }
-    </style>
-    <!-- Google Fonts for the classic newspaper look -->
+    <title>The Daily Brief, {{ date_long }}</title>
+    <meta name="description" content="Today's {{ sections | map(attribute='name') | join(', ') }} news, in one short page.">
+    <meta property="og:title" content="The Daily Brief">
+    <meta property="og:description" content="Today's {{ sections | map(attribute='name') | join(', ') }} news, in one short page.">
+    <meta name="theme-color" content="#fdfaf6">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,400&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --paper: #fdfaf6; --ink: #1a1a1a; --soft: #57524b; --rule: #333; --hair: #cfc8bd; }
+        * { box-sizing: border-box; }
+        body { background: var(--paper); color: var(--ink); margin: 0; line-height: 1.55;
+               font-family: "Source Serif 4", Georgia, "Times New Roman", serif; font-size: 1.05rem; }
+        a { color: inherit; }
+        .page { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
+        h1, h2, h3 { font-family: "Playfair Display", Georgia, "Times New Roman", serif; font-weight: 900; margin: 0; }
+        header { text-align: center; padding-top: 28px; }
+        h1 { font-size: clamp(2.5rem, 9vw, 5rem); line-height: 1; text-transform: uppercase; letter-spacing: 1px; }
+        .tagline { font-family: "Playfair Display", Georgia, serif; font-style: italic; color: var(--soft); margin: 10px 0 16px; }
+        .dateline { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 20px; padding: 7px 0;
+                    border-top: 1px solid var(--rule); border-bottom: 4px double var(--rule); font-weight: 600; font-size: .95rem; }
+        nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 28px; padding: 6px 0; border-bottom: 1px solid var(--hair); }
+        nav a { text-decoration: none; padding: 8px 0; font-weight: 600; }
+        nav a:hover, .sources a:hover { text-decoration: underline; }
+        #stale { background: #7a1f1f; color: #fff; text-align: center; padding: 10px 20px; }
+        section { padding-top: 36px; }
+        h2 { font-size: 1.7rem; border-bottom: 3px solid var(--rule); padding-bottom: 6px; margin-bottom: 20px; }
+        .stories { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 48px; }
+        .lead { grid-column: 1 / -1; padding-bottom: 24px; border-bottom: 1px solid var(--hair); }
+        h3 { font-size: 1.45rem; line-height: 1.2; text-wrap: balance; }
+        .lead h3 { font-size: clamp(1.8rem, 4.5vw, 2.7rem); line-height: 1.1; }
+        article p { margin: 10px 0 8px; max-width: 70ch; }
+        .lead p { font-size: 1.18rem; }
+        .sources { color: var(--soft); font-size: .92rem; }
+        .note { font-style: italic; color: var(--soft); margin: 0 0 20px; }
+        footer { border-top: 4px double var(--rule); margin-top: 48px; padding: 20px 0 40px; color: var(--soft); font-size: .92rem; }
+        footer ul { margin: 6px 0 0; padding-left: 20px; }
+        @media (max-width: 760px) { .page { padding: 0 18px; } nav { gap: 0 16px; font-size: .92rem; } .stories { grid-template-columns: 1fr; } }
+    </style>
 </head>
 <body>
-
-    <div class="header">
-        <h1>The Daily Brief</h1>
-        <div class="subtitle">Your Personalized, Unbiased Window to the World</div>
-        <div class="date">
-            <span>Vol. 1</span>
-            <span>{{ current_date }}</span>
-            <span>Price: Invaluable</span>
-        </div>
+    <div id="stale" hidden></div>
+    <div class="page">
+        <header>
+            <h1>The Daily Brief</h1>
+            <div class="tagline">The news you asked for, and nothing else</div>
+            <div class="dateline"><span>{{ date_long }}</span><span>Updated {{ updated }}</span></div>
+        </header>
+        <nav aria-label="Sections">
+            {% for section in sections %}<a href="#s{{ loop.index }}">{{ section.name }}</a>
+            {% endfor %}
+        </nav>
+        <main>
+            {% for section in sections %}
+            <section id="s{{ loop.index }}">
+                <h2>{{ section.name }}</h2>
+                {% if section.note %}<p class="note">{{ section.note }}</p>{% endif %}
+                <div class="stories">
+                    {% for story in section.stories %}
+                    <article{% if loop.first %} class="lead"{% endif %}>
+                        <h3>{{ story.headline }}</h3>
+                        {% if story.summary %}<p>{{ story.summary }}</p>{% endif %}
+                        <div class="sources">Read more: {% for source in story.sources %}<a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</div>
+                    </article>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endfor %}
+        </main>
+        <footer>
+            Stories are chosen and summarized by AI from the linked articles, and can contain mistakes. Open the links to check anything important.
+            {% if sections | selectattr("problems") | list %}
+            <div style="margin-top: 14px"><strong>Missing from today's paper</strong></div>
+            <ul>
+                {% for section in sections %}{% for problem in section.problems %}
+                <li>{{ section.name }}: {{ problem }}</li>
+                {% endfor %}{% endfor %}
+            </ul>
+            {% endif %}
+        </footer>
     </div>
-
-    <div class="container">
-        {% for story in news_items %}
-        <div class="article">
-            <div class="article-title">{{ story.headline }}</div>
-            <div class="article-meta">Reported extensively by: 
-                {% for source in story.sources %}
-                    <a href="{{ source.url }}" target="_blank" style="color: inherit; text-decoration: underline;">{{ source.name }}</a>{% if not loop.last %}, {% endif %}
-                {% endfor %}
-            </div>
-            <div class="article-content">
-                {{ story.summary }}
-            </div>
-        </div>
-        {% endfor %}
-    </div>
-
-    <div class="footer">
-        Automatically aggregated, clustered, and summarized by Artificial Intelligence.<br>
-        Powered by Gemini & Python.
-    </div>
-
+    <script>
+        // If the morning run stops working, the old page says so instead of passing for today's.
+        var hours = (Date.now() / 1000 - {{ built_at }}) / 3600;
+        if (hours > 30) {
+            var bar = document.getElementById("stale");
+            bar.textContent = "This is an old edition from {{ date_long }}. The latest update did not run.";
+            bar.hidden = false;
+        }
+    </script>
 </body>
 </html>

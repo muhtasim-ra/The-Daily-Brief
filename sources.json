@@ -1,10 +1,57 @@
 {
-    "BBC": "http://feeds.bbci.co.uk/news/world/rss.xml",
-    "CNN": "http://rss.cnn.com/rss/edition_world.rss",
-    "Al Jazeera": "https://www.aljazeera.com/xml/rss/all.xml",
-    "DW News": "https://rss.dw.com/rdf/rss-en-world",
-    "Fox News": "https://moxie.foxnews.com/google-publisher/world.xml",
-    "The Wall Street Journal": "https://feeds.a.dj.com/rss/RSSWorldNews.xml",
-    "CBS": "https://www.cbsnews.com/latest/rss/world",
-    "The New York Times": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"
+  "timezone": "Asia/Dhaka",
+  "models": ["gemini-3.8-flash", "gemini-3.5-flash-lite"],
+  "sections": [
+    {
+      "name": "International Politics",
+      "stories": 5,
+      "max_age_hours": 30,
+      "focus": "relations between countries, diplomacy, wars and peace talks, elections and changes of government, sanctions, and international bodies such as the UN. Leave out crime, accidents, weather, celebrity and purely local stories.",
+      "feeds": {
+        "BBC": "https://feeds.bbci.co.uk/news/world/rss.xml",
+        "Al Jazeera": "https://www.aljazeera.com/xml/rss/all.xml",
+        "DW": "https://rss.dw.com/rdf/rss-en-world",
+        "The New York Times": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+        "The Wall Street Journal": "https://feeds.content.dowjones.io/public/rss/RSSWorldNews",
+        "CBS News": "https://www.cbsnews.com/latest/rss/world",
+        "Fox News": "https://moxie.foxnews.com/google-publisher/world.xml"
+      }
+    },
+    {
+      "name": "Technology",
+      "stories": 5,
+      "max_age_hours": 30,
+      "focus": "AI, software, devices, chips, security, science behind new technology, and the companies and rules that shape it. Leave out shopping deals, discount codes and buying guides.",
+      "feeds": {
+        "BBC": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+        "The Verge": "https://www.theverge.com/rss/index.xml",
+        "Ars Technica": "https://feeds.arstechnica.com/arstechnica/index",
+        "TechCrunch": "https://techcrunch.com/feed/",
+        "Wired": "https://www.wired.com/feed/rss"
+      }
+    },
+    {
+      "name": "Football",
+      "stories": 5,
+      "max_age_hours": 30,
+      "focus": "association football (soccer) only: results, transfers, injuries, managers and competitions around the world. Leave out American football, betting tips and fantasy football.",
+      "feeds": {
+        "BBC Sport": "https://feeds.bbci.co.uk/sport/football/rss.xml",
+        "Sky Sports": "https://www.skysports.com/rss/11095",
+        "The Athletic": "https://www.nytimes.com/athletic/rss/football/"
+      }
+    },
+    {
+      "name": "Formula 1",
+      "stories": 4,
+      "max_age_hours": 48,
+      "focus": "Formula 1 only: races, qualifying, drivers, teams, car development and rules. Leave out other racing series unless the story is about an F1 driver or team.",
+      "feeds": {
+        "BBC Sport": "https://feeds.bbci.co.uk/sport/formula1/rss.xml",
+        "Sky Sports": "https://www.skysports.com/rss/12433",
+        "Autosport": "https://www.autosport.com/rss/feed/f1",
+        "RaceFans": "https://www.racefans.net/feed/"
+      }
+    }
+  ]
 }

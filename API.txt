@@ -1,5 +1,0 @@
-To fully automate this so it runs every day:
-
-Open the folder d:\Projects\The Daily Brief
-Double click the file setup_task.bat
-Paste in your Gemini API Key when it asks and hit Enter!

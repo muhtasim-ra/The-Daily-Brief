@@ -1,82 +1,63 @@
 # The Daily Brief
 
-A personalized, classic newspaper-style automated news aggregator powered by Google's Gemini AI. The application fetches recent articles from an array of trusted RSS feeds, clusters similar news stories, and uses AI to summarize them into a comprehensive daily briefing—without bias.
+A personal daily newspaper. It collects the latest stories from news agencies' public feeds, groups reports of the same event, and has Google's Gemini write a short, neutral summary of each. You get one page with a section for each genre you follow.
 
-## Features
+The current sections are **International Politics, Technology, Football and Formula 1**.
 
-- **Automated Fetching:** Automatically pulls the latest news from provided RSS feeds.
-- **AI Summarization:** Uses `gemini-2.5-flash` to read, cluster, and intelligently summarize multiple articles about the exact same event.
-- **Newspaper Aesthetics:** Outputs the daily brief in a clean, readable `index.html` modeled after classic newspapers.
-- **Archiving:** Automatically saves generated daily briefings into an `archives/` folder and cleans up files older than 30 days.
-- **Windows Automation:** Comes with a built-in `setup_task.bat` file to schedule the run automatically in the background at 6:00 AM every day so your brief is waiting for you when you wake up.
+- Only fresh stories are used: the last 30 hours, or 48 for Formula 1.
+- Every "Read more" link comes from the feed itself, never from the AI.
+- Feeds that fail are listed at the bottom of the page.
+- If the AI is unavailable, the section shows the agencies' own headlines instead.
+- If the morning run stops working, the old page says that it is old.
 
-## Prerequisites
+## Run it on your computer
 
-- Python 3.7+
-- A Google Gemini API Key. You can get yours from [Google AI Studio](https://aistudio.google.com/).
-- Dependencies specified in `requirements.txt`.
+You need Python 3.10 or newer and a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
 
-## Installation
-
-1. Clone this repository or download the ZIP.
-   ```bash
-   git clone https://github.com/muhtasim-ra/The-Daily-Brief.git
-   cd The-Daily-Brief
-   ```
-
-2. (Optional but recommended) Create a virtual environment:
-   ```bash
-   python -m venv .venv
-   # Windows
-   .venv\Scripts\activate
-   # macOS/Linux
-   source .venv/bin/activate
-   ```
-
-3. Install the required Python packages:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-## Configuration
-
-The RSS feeds are configured within `sources.json`. You can easily add or remove any valid RSS feed you want the bot to read from.
-
-Example `sources.json`:
-```json
-{
-  "BBC News - World": "http://feeds.bbci.co.uk/news/world/rss.xml",
-  "Reuters": "https://www.reutersagency.com/feed/"
-}
-```
-
-## How to Run (Manual)
-
-If you haven't set the system environment variable for your API Key, do so first:
-
-**Windows:**
-```cmd
-set GEMINI_API_KEY=your_api_key_here
-python main.py
-```
-
-**Linux/macOS:**
 ```bash
-export GEMINI_API_KEY=your_api_key_here
+git clone https://github.com/muhtasim-ra/The-Daily-Brief.git
+cd The-Daily-Brief
+pip install -r requirements.txt
+```
+
+**Windows**
+
+1. Double-click `check_key.bat` to see whether your key works.
+2. Double-click `setup_task.bat` to save the key and build the paper every day at 6:00 AM.
+3. To build it right away, open a new terminal in this folder and run `python main.py`. Then open `index.html`.
+
+The daily run writes its messages to `daily_brief.log`.
+
+**macOS and Linux**
+
+```bash
+export GEMINI_API_KEY=your_key
+python main.py --check-key
 python main.py
 ```
 
-After execution, it will generate an `index.html` file in the root directory. Open `index.html` in any web browser to view your summarized news feed.
+## Put it online with GitHub
 
-## Automation Setup (Windows Only)
+GitHub can build the paper every morning and publish it as a web page. **The page is public: anyone with the address can read it.**
 
-For a fully automated daily brief, you can use the built-in Windows setup script:
-1. Double click `setup_task.bat`.
-2. It will prompt you for your **Gemini API Key**.
-3. Paste the key and hit Enter. The script will securely save your key as an environment variable and set up a Windows Task Scheduler job to run the aggregator daily at **6:00 AM**.
+1. In **Settings > Secrets and variables > Actions**, add a repository secret named `GEMINI_API_KEY`.
+2. In **Actions > Daily Brief**, choose **Run workflow**. This tests the key and builds the paper without publishing it.
+3. In **Settings > Pages**, set **Source** to **GitHub Actions**. This turns publishing on.
+4. Run the workflow again, or wait for the next morning.
 
-## Contributing
-Feel free to open issues or submit pull requests for features like email delivery, new themes, or additional AI providers.
+It starts around 5:17 AM Dhaka time. GitHub pauses scheduled runs in a public repository after 60 days without activity and emails you first. You can turn them back on in the Actions tab.
 
-## License
-MIT License.
+## Change what it covers
+
+Everything is in `sources.json`. Each section has a name, the number of stories, the maximum age of a story, a `focus` that tells the AI what belongs there, and its feeds. After a change, test the feeds with:
+
+```bash
+python main.py --check-feeds
+```
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
