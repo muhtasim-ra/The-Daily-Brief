@@ -53,7 +53,7 @@ def api_error(code, message="problem"):
 
 
 def reply(*id_lists):
-    return {"stories": [{"headline": f"Unique{i} headline{i} number{i}", "summary": "S.", "article_ids": ids} for i, ids in enumerate(id_lists)]}
+    return {"stories": [{"headline": f"Unique{i} headline{i} number{i}", "summary": "S.", "article_ids": ids, "photo_subjects": []} for i, ids in enumerate(id_lists)]}
 
 
 @pytest.fixture(autouse=True)

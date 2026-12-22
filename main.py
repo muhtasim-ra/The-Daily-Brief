@@ -57,7 +57,7 @@ class Story(BaseModel):
     headline: str
     summary: str
     article_ids: list[int]
-    photo_subjects: list[str] = []
+    photo_subjects: list[str]
 
 
 class Section(BaseModel):
@@ -428,6 +428,8 @@ def is_named_in(subject, story):
 
 def add_photos(stories):
     """Give each story the first suitable photo that is not on the page yet."""
+    for story in stories:
+        story["asked"] = story.get("photo_subjects", [])  # for the log
     wanted = {id(story): [s.strip() for s in story.pop("photo_subjects", [])
                           if is_named_in(s, story)] for story in stories}
     try:
@@ -554,7 +556,7 @@ def print_stories(stories):
     for story in stories:
         photo = story["photo"]
         print(f"\n{story['headline']}\n  {story['summary']}\n  Sources: {', '.join(s['name'] for s in story['sources'])}")
-        print(f"  Photo: {photo['subject'] + ' ' + photo['url'] if photo else 'none'}")
+        print(f"  Photo: {photo['subject'] + ' ' + photo['url'] if photo else 'none'} (asked for: {', '.join(story['asked']) or 'nothing'})")
 
 
 def build(config):
