@@ -170,7 +170,7 @@
                         {% if story.photo %}
                         <figure>
                             <img src="{{ story.photo.url }}" alt="{{ story.photo.subject }}" loading="lazy">
-                            <figcaption>File photo: {{ story.photo.subject }}. <a href="{{ story.photo.page }}" target="_blank" rel="noopener noreferrer">{{ story.photo.author }}</a>, {% if story.photo.license_url %}<a href="{{ story.photo.license_url }}" target="_blank" rel="noopener noreferrer">{{ story.photo.license }}</a>{% else %}{{ story.photo.license }}{% endif %}</figcaption>
+                            <figcaption>File photo: {{ story.photo.subject.rstrip(".") }}. <a href="{{ story.photo.page }}" target="_blank" rel="noopener noreferrer">{{ story.photo.author }}</a>, {% if story.photo.license_url %}<a href="{{ story.photo.license_url }}" target="_blank" rel="noopener noreferrer">{{ story.photo.license }}</a>{% else %}{{ story.photo.license }}{% endif %}</figcaption>
                         </figure>
                         {% endif %}
                         <div class="body">

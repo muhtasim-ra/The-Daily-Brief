@@ -173,14 +173,14 @@ def test_config_is_complete():
         assert all(url.startswith("https://") for url in section["feeds"].values())
 
 
-def wiki(mime="image/jpeg", props=None, image="A_b.jpg", wikidata=None, kind="Q5", known_by="P569"):
+def wiki(mime="image/jpeg", props=None, image="A_b.jpg", wikidata=None, kind="Q5", known_by="P569", artist="<a href='x'>Jo</a>"):
     page = {"title": "Oscar Piastri", "pageprops": {"wikibase_item": "Q1", **(props or {})}}
     if image:
         page["pageimage"] = image
 
     def info(mime):
         return [{"mime": mime, "thumburl": "https://upload/a.jpg", "descriptionurl": "https://commons/A", "extmetadata": {
-            "Artist": {"value": "<a href='x'>Jo</a>"}, "LicenseShortName": {"value": "CC BY 4.0"},
+            "Artist": {"value": artist}, "LicenseShortName": {"value": "CC BY 4.0"},
             "LicenseUrl": {"value": "https://cc/by"}}}]
 
     def answer(url, params=None):
@@ -249,6 +249,11 @@ def test_a_photo_service_failure_leaves_the_story_without_a_photo(monkeypatch):
     main.add_photos([{"stories": stories}])
     assert stories[0]["photo"] is None
     assert main.fetch_rates({"to": "BDT", "from": ["USD"]}) is None
+
+
+def test_a_doubled_photographer_name_is_written_once(monkeypatch):
+    monkeypatch.setattr(main, "get_json", wiki(artist="<b>Unknown author</b><i>Unknown author</i>"))
+    assert main.find_photos(["Oscar Piastri"])["Oscar Piastri"]["author"] == "Unknown author"
 
 
 def test_rates_are_taka_per_foreign_unit(monkeypatch):
