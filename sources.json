@@ -72,6 +72,36 @@
       }
     },
     {
+      "name": "Science",
+      "stories": 5,
+      "max_age_hours": 48,
+      "focus": "discoveries and research in space, physics, biology, archaeology, climate and the environment. Leave out product news and medical advice.",
+      "feeds": {
+        "BBC": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
+        "The New York Times": "https://rss.nytimes.com/services/xml/rss/nyt/Science.xml",
+        "Ars Technica": "https://arstechnica.com/science/feed/",
+        "ScienceDaily": "https://www.sciencedaily.com/rss/top/science.xml",
+        "Phys.org": "https://phys.org/rss-feed/breaking/",
+        "NASA": "https://www.nasa.gov/news-release/feed/",
+        "New Scientist": "https://www.newscientist.com/feed/home/"
+      }
+    },
+    {
+      "name": "Health",
+      "stories": 5,
+      "max_age_hours": 48,
+      "focus": "medicine, disease outbreaks, public health, mental health, nutrition and medical research. Report what was found or decided. Never give advice of your own.",
+      "feeds": {
+        "BBC": "https://feeds.bbci.co.uk/news/health/rss.xml",
+        "The New York Times": "https://rss.nytimes.com/services/xml/rss/nyt/Health.xml",
+        "NPR": "https://feeds.npr.org/1128/rss.xml",
+        "ScienceDaily": "https://www.sciencedaily.com/rss/top/health.xml",
+        "CBS News": "https://www.cbsnews.com/latest/rss/health",
+        "STAT": "https://www.statnews.com/feed/",
+        "WHO": "https://www.who.int/rss-feeds/news-english.xml"
+      }
+    },
+    {
       "name": "Football",
       "stories": 5,
       "max_age_hours": 30,
@@ -80,6 +110,19 @@
         "BBC Sport": "https://feeds.bbci.co.uk/sport/football/rss.xml",
         "Sky Sports": "https://www.skysports.com/rss/11095",
         "The Athletic": "https://www.nytimes.com/athletic/rss/football/"
+      }
+    },
+    {
+      "name": "Cricket",
+      "stories": 5,
+      "max_age_hours": 48,
+      "focus": "cricket only: matches, series, squads, players and boards around the world. Include Bangladesh cricket whenever there is news about it. Leave out betting and fantasy tips.",
+      "feeds": {
+        "ESPNcricinfo": "https://www.espncricinfo.com/rss/content/story/feeds/0.xml",
+        "BBC Sport": "https://feeds.bbci.co.uk/sport/cricket/rss.xml",
+        "Sky Sports": "https://www.skysports.com/rss/12123",
+        "The Daily Star": "https://www.thedailystar.net/sports/cricket/rss.xml",
+        "The Business Standard": "https://www.tbsnews.net/sports/rss.xml"
       }
     },
     {
@@ -92,6 +135,20 @@
         "Sky Sports": "https://www.skysports.com/rss/12433",
         "Autosport": "https://www.autosport.com/rss/feed/f1",
         "RaceFans": "https://www.racefans.net/feed/"
+      }
+    },
+    {
+      "name": "Entertainment",
+      "stories": 5,
+      "max_age_hours": 30,
+      "focus": "films, television, music, books, awards and the people who make them. Leave out gossip about private lives, reviews and lists of recommendations.",
+      "feeds": {
+        "BBC": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
+        "Variety": "https://variety.com/feed/",
+        "The Hollywood Reporter": "https://www.hollywoodreporter.com/feed/",
+        "Deadline": "https://deadline.com/feed/",
+        "The New York Times": "https://rss.nytimes.com/services/xml/rss/nyt/Arts.xml",
+        "The Daily Star": "https://www.thedailystar.net/entertainment/rss.xml"
       }
     }
   ]
