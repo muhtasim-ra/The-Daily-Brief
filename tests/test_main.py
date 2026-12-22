@@ -99,9 +99,15 @@ def test_sentences_with_numbers_the_articles_lack_are_removed():
     assert main.drop_unsupported_numbers(keep + " It follows a 2021 incident.", [source], 2026) == keep
 
 
-def test_later_sections_are_told_what_is_already_covered():
-    assert "- Chip exports restricted" in main.build_prompt(SECTION, [article(1)], ["Chip exports restricted"])
-    assert "already have these" not in main.build_prompt(SECTION, [article(1)])
+def test_repeats_across_sections_are_noted_by_headline_or_link():
+    def section(name, headline, link):
+        return {"id": name, "stories": [{"headline": headline, "sources": [{"url": link}]}]}
+    sections = [section("world", "Congress passes chip export limits", "https://a/1"),
+                section("business", "Chip export limits passed by Congress", "https://b/1"),
+                section("technology", "Something else entirely", "https://b/1"),
+                section("football", "Villa beat Chelsea", "https://c/1")]
+    main.mark_repeats(sections)
+    assert [s["stories"][0]["repeats"] for s in sections] == [[], ["world"], ["business"], []]
 
 
 def test_a_busy_model_is_skipped_at_once_and_tried_last_from_then_on():
@@ -231,7 +237,7 @@ def test_photos_need_a_named_subject_and_are_not_repeated(monkeypatch):
     monkeypatch.setattr(main, "find_photos", lambda subjects: {s: {"page": s} for s in subjects})
     stories = [{"headline": "Piastri wins", "summary": "Oscar Piastri won.", "photo_subjects": [s, "Oscar Piastri"]}
                for s in ("Lando Norris", "Max Verstappen")]
-    main.add_photos(stories)
+    main.add_photos([{"stories": stories}])
     assert [s["photo"] for s in stories] == [{"page": "Oscar Piastri"}, None]
 
 
@@ -240,7 +246,7 @@ def test_a_photo_service_failure_leaves_the_story_without_a_photo(monkeypatch):
         raise requests.ConnectionError()
     monkeypatch.setattr(main, "get_json", fail)
     stories = [{"headline": "Oscar Piastri wins", "summary": "", "photo_subjects": ["Oscar Piastri"]}]
-    main.add_photos(stories)
+    main.add_photos([{"stories": stories}])
     assert stories[0]["photo"] is None
     assert main.fetch_rates({"to": "BDT", "from": ["USD"]}) is None
 

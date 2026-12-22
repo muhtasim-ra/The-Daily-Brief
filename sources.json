@@ -82,8 +82,7 @@
         "Ars Technica": "https://arstechnica.com/science/feed/",
         "ScienceDaily": "https://www.sciencedaily.com/rss/top/science.xml",
         "Phys.org": "https://phys.org/rss-feed/breaking/",
-        "NASA": "https://www.nasa.gov/news-release/feed/",
-        "New Scientist": "https://www.newscientist.com/feed/home/"
+        "NASA": "https://www.nasa.gov/news-release/feed/"
       }
     },
     {
@@ -96,9 +95,7 @@
         "The New York Times": "https://rss.nytimes.com/services/xml/rss/nyt/Health.xml",
         "NPR": "https://feeds.npr.org/1128/rss.xml",
         "ScienceDaily": "https://www.sciencedaily.com/rss/top/health.xml",
-        "CBS News": "https://www.cbsnews.com/latest/rss/health",
-        "STAT": "https://www.statnews.com/feed/",
-        "WHO": "https://www.who.int/rss-feeds/news-english.xml"
+        "STAT": "https://www.statnews.com/feed/"
       }
     },
     {
@@ -121,8 +118,7 @@
         "ESPNcricinfo": "https://www.espncricinfo.com/rss/content/story/feeds/0.xml",
         "BBC Sport": "https://feeds.bbci.co.uk/sport/cricket/rss.xml",
         "Sky Sports": "https://www.skysports.com/rss/12123",
-        "The Daily Star": "https://www.thedailystar.net/sports/cricket/rss.xml",
-        "The Business Standard": "https://www.tbsnews.net/sports/rss.xml"
+        "The Daily Star": "https://www.thedailystar.net/sports/cricket/rss.xml"
       }
     },
     {
