@@ -93,10 +93,18 @@ def test_links_come_from_the_feeds_and_unsourced_stories_are_dropped():
         [{"name": "A", "url": "https://a/1"}], [{"name": "B", "url": "https://a/2"}]]
 
 
-def test_retries_then_falls_back_to_the_next_model():
-    client = FakeClient(api_error(503), "not json", api_error(429), reply([1]))
+def test_a_busy_model_is_skipped_at_once_and_tried_last_from_then_on():
+    client = FakeClient(api_error(503), reply([1]), reply([1]))
+    models = ["busy", "spare"]
+    assert main.summarize(client, models, SECTION, [article(1)])
+    assert main.summarize(client, models, SECTION, [article(1)])
+    assert client.calls == ["busy", "spare", "spare"]
+
+
+def test_goes_around_again_when_no_model_answers():
+    client = FakeClient(api_error(503), TimeoutError(), "not json", reply([1]))
     assert main.summarize(client, ["first", "second"], SECTION, [article(1)])
-    assert client.calls == ["first"] * 3 + ["second"]
+    assert len(client.calls) == 4
 
 
 @pytest.mark.parametrize("error", [api_error(400, "API key not valid."), api_error(403)])
@@ -108,7 +116,7 @@ def test_rejected_key_stops_at_once(error):
 
 def test_ai_failure_shows_agency_headlines_with_a_note(monkeypatch):
     monkeypatch.setattr(main, "fetch_section", lambda s: ([article(1), article(2), article(3, "B")], []))
-    result = main.build_section(FakeClient(api_error(404)), ["m"], SECTION)
+    result = main.build_section(FakeClient(*[api_error(404)] * main.AI_ROUNDS), ["m"], SECTION)
     assert [s["headline"] for s in result["stories"]] == ["T1", "T3"]
     assert "AI summary failed" in result["note"]
 

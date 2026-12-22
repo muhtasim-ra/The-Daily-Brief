@@ -41,7 +41,6 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: |
           pip install -q -r requirements.txt
-          python main.py --check-key
           python main.py
           mkdir site && cp index.html site/
 

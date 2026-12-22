@@ -34,9 +34,9 @@ FEED_TIMEOUT = 20
 ARTICLES_PER_FEED = 15
 SNIPPET_LENGTH = 1200
 USER_AGENT = "Mozilla/5.0 (compatible; TheDailyBrief/2.0; RSS reader)"
-AI_ATTEMPTS = 3
+AI_ROUNDS = 3
 RETRY_SECONDS = 20
-AI_TIMEOUT = 90  # seconds to wait for one answer
+AI_TIMEOUT = 60  # seconds to wait for one answer
 
 
 class Story(BaseModel):
@@ -172,31 +172,28 @@ def is_key_error(error):
 
 
 def ask_model(client, model, prompt):
-    """One model, retried while Google is busy or the free limit per minute is used up."""
-    for attempt in range(1, AI_ATTEMPTS + 1):
-        try:
-            response = client.models.generate_content(
-                model=model,
-                contents=prompt,
-                config={
-                    "response_mime_type": "application/json",
-                    "response_json_schema": Section.model_json_schema(),
-                },
-            )
-            return Section.model_validate_json(response.text or "")
-        except errors.APIError as e:
-            if is_key_error(e):
-                raise KeyRejected(str(e)) from e
-            print(f"    [!] {model}: error {e.code} (try {attempt} of {AI_ATTEMPTS})")
-            if e.code != 429 and e.code < 500:
-                break
-        except ValidationError:
-            print(f"    [!] {model}: unusable answer (try {attempt} of {AI_ATTEMPTS})")
-        except Exception as e:  # network trouble inside the client library
-            print(f"    [!] {model}: {type(e).__name__} (try {attempt} of {AI_ATTEMPTS})")
-        if attempt < AI_ATTEMPTS:
-            time.sleep(RETRY_SECONDS * attempt)
-    return None
+    """One try at one model. Returns (answer, whether the model itself is in trouble)."""
+    try:
+        response = client.models.generate_content(
+            model=model,
+            contents=prompt,
+            config={
+                "response_mime_type": "application/json",
+                "response_json_schema": Section.model_json_schema(),
+            },
+        )
+        return Section.model_validate_json(response.text or ""), False
+    except errors.APIError as e:
+        if is_key_error(e):
+            raise KeyRejected(str(e)) from e
+        print(f"    [!] {model}: error {e.code}")
+        return None, True
+    except ValidationError:
+        print(f"    [!] {model}: unusable answer")
+        return None, False
+    except Exception as e:  # no answer in time, or network trouble
+        print(f"    [!] {model}: {type(e).__name__}")
+        return None, True
 
 
 def attach_sources(stories, articles, limit):
@@ -218,13 +215,24 @@ def attach_sources(stories, articles, limit):
 
 
 def summarize(client, models, section, articles):
+    """Ask each model in turn, and go around again after a pause if none of them answers.
+
+    A model that is busy moves to the back of `models`, so later sections don't wait for it too.
+    """
     prompt = build_prompt(section, articles)
-    for model in models:
-        answer = ask_model(client, model, prompt)
-        if answer:
-            stories = attach_sources(answer.stories, articles, section["stories"])
-            if stories:
-                return stories
+    for round_number in range(AI_ROUNDS):
+        if round_number:
+            time.sleep(RETRY_SECONDS)
+        for model in list(models):
+            answer, in_trouble = ask_model(client, model, prompt)
+            if in_trouble:
+                models.remove(model)
+                models.append(model)
+            if answer:
+                stories = attach_sources(answer.stories, articles, section["stories"])
+                if stories:
+                    print(f"    -> written by {model}")
+                    return stories
     raise SummaryFailed(section["name"])
 
 
@@ -294,7 +302,10 @@ def make_client():
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         sys.exit("No Gemini API key found. Set GEMINI_API_KEY first (see README.md).")
-    return genai.Client(api_key=key, http_options={"timeout": AI_TIMEOUT * 1000})
+    return genai.Client(api_key=key, http_options={
+        "timeout": AI_TIMEOUT * 1000,
+        "retry_options": {"attempts": 1},  # retrying is done in summarize()
+    })
 
 
 def check_key(config):
@@ -330,11 +341,12 @@ def check_feeds(config):
 
 def build(config):
     client = make_client()
+    models = list(config["models"])
     now = datetime.datetime.now(ZoneInfo(config["timezone"]))
     try:
-        sections = [build_section(client, config["models"], s) for s in config["sections"]]
+        sections = [build_section(client, models, s) for s in config["sections"]]
     except KeyRejected as e:
-        sys.exit(f"\nGoogle rejected the API key: {e}\nMake a new one at https://aistudio.google.com/apikey")
+        sys.exit(f"\nThis key does NOT work. Google's answer: {e}\nMake a new one at https://aistudio.google.com/apikey")
     if not any(s["stories"] for s in sections):
         sys.exit("\nNo news could be collected, so the last page was left as it is.")
     save(render(sections, now), now)
