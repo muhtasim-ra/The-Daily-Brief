@@ -11,7 +11,6 @@
         "BBC": "https://feeds.bbci.co.uk/news/world/rss.xml",
         "Al Jazeera": "https://www.aljazeera.com/xml/rss/all.xml",
         "DW": "https://rss.dw.com/rdf/rss-en-world",
-        "The Guardian": "https://www.theguardian.com/world/rss",
         "The New York Times": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
         "The Wall Street Journal": "https://feeds.content.dowjones.io/public/rss/RSSWorldNews",
         "CBS News": "https://www.cbsnews.com/latest/rss/world",
@@ -28,8 +27,7 @@
         "The Verge": "https://www.theverge.com/rss/index.xml",
         "Ars Technica": "https://feeds.arstechnica.com/arstechnica/index",
         "TechCrunch": "https://techcrunch.com/feed/",
-        "Wired": "https://www.wired.com/feed/rss",
-        "The Guardian": "https://www.theguardian.com/uk/technology/rss"
+        "Wired": "https://www.wired.com/feed/rss"
       }
     },
     {
@@ -40,7 +38,6 @@
       "feeds": {
         "BBC Sport": "https://feeds.bbci.co.uk/sport/football/rss.xml",
         "Sky Sports": "https://www.skysports.com/rss/11095",
-        "The Guardian": "https://www.theguardian.com/football/rss",
         "The Athletic": "https://www.nytimes.com/athletic/rss/football/"
       }
     },
@@ -53,8 +50,7 @@
         "BBC Sport": "https://feeds.bbci.co.uk/sport/formula1/rss.xml",
         "Sky Sports": "https://www.skysports.com/rss/12433",
         "Autosport": "https://www.autosport.com/rss/feed/f1",
-        "RaceFans": "https://www.racefans.net/feed/",
-        "The Guardian": "https://www.theguardian.com/sport/formulaone/rss"
+        "RaceFans": "https://www.racefans.net/feed/"
       }
     }
   ]

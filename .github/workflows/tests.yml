@@ -43,6 +43,8 @@ jobs:
           grep -q "does NOT work" out.txt
 
   feeds:
+    # A news site being down should not mark the code as broken.
+    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
