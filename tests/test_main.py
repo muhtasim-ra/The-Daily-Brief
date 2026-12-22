@@ -270,3 +270,8 @@ def test_running_out_of_time_stops_asking_the_ai():
     with pytest.raises(main.SummaryFailed):
         main.summarize(client, ["m"], SECTION, [article(1)], deadline=0)
     assert client.calls == []
+
+
+def test_bangla_thousands_and_lakhs_in_words_are_understood():
+    assert "19843" in main.numbers_in("এইচআইভি শনাক্ত ১৯ হাজার ৮৪৩ জন")
+    assert "250000" in main.numbers_in("২ লাখ ৫০ হাজার টাকা")

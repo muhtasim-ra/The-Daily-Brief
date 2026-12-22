@@ -221,8 +221,12 @@ def ask_model(client, model, prompt):
 
 def numbers_in(text):
     """Years and other numbers above 12. Smaller ones are often spelled out, so they can't be compared."""
-    found = (n.replace(",", "") for n in re.findall(r"\d[\d,]*", text))
-    return {str(int(n)) for n in found if n and int(n) > 12}  # int() also reads Bangla digits
+    found = {int(n.replace(",", "")) for n in re.findall(r"\d[\d,]*", text)}  # int() also reads Bangla digits
+    # Bangla writes 19,843 as "19 thousand 843" and 250,000 as "2 lakh 50 thousand".
+    for lakh, thousand, rest in re.findall(r"(?:(\d+) লাখ ?)?(?:(\d+) হাজার ?)?(\d+)?", text):
+        if lakh or thousand:
+            found.add(int(lakh or 0) * 100_000 + int(thousand or 0) * 1000 + int(rest or 0))
+    return {str(n) for n in found if n > 12}
 
 
 def drop_unsupported_numbers(summary, articles, year):
