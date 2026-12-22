@@ -36,6 +36,7 @@ SNIPPET_LENGTH = 1200
 USER_AGENT = "Mozilla/5.0 (compatible; TheDailyBrief/2.0; RSS reader)"
 AI_ATTEMPTS = 3
 RETRY_SECONDS = 20
+AI_TIMEOUT = 90  # seconds to wait for one answer
 
 
 class Story(BaseModel):
@@ -293,7 +294,7 @@ def make_client():
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         sys.exit("No Gemini API key found. Set GEMINI_API_KEY first (see README.md).")
-    return genai.Client(api_key=key)
+    return genai.Client(api_key=key, http_options={"timeout": AI_TIMEOUT * 1000})
 
 
 def check_key(config):

@@ -38,6 +38,7 @@ jobs:
         if: steps.pages.outputs.on == 'true' || github.event_name == 'workflow_dispatch'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PYTHONUNBUFFERED: "1"
         run: |
           pip install -q -r requirements.txt
           python main.py --check-key
