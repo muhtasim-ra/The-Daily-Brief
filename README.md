@@ -10,7 +10,7 @@ Each reader picks the topics they want and sees only those. The choice is saved 
 - Every "Read more" link comes from the feed itself, never from the AI.
 - Photos are free-to-use file photos from Wikimedia Commons, with credit. News agencies' own photos are not used, because they need permission.
 - The page is laid out like an old printed newspaper, with black-and-white photos. `share.png` is the preview picture that LinkedIn and X show with the link.
-- After writing, the AI compares every story with its source articles once more and corrects or removes what they do not support.
+- After writing, a stronger AI model compares every story with its source articles and corrects or removes what they do not support. It may not add new names or numbers. The models are listed under `checkers` in `sources.json`.
 - A sentence with a year or number that is not in its sources is removed.
 - Feeds that fail are listed at the bottom of the page.
 - If the AI is unavailable, the section shows the agencies' own headlines instead.

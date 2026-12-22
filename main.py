@@ -41,6 +41,9 @@ AI_ROUNDS = 3
 AI_BUDGET = 15 * 60  # after this many seconds, the remaining sections use plain headlines
 RETRY_SECONDS = 20
 AI_TIMEOUT = 60  # seconds to wait for one answer
+CHECK_BATCH = 18  # stories checked in one request, because the stronger models allow few requests a day
+CHECK_TIMEOUT = 150
+CHECK_PAUSE = 60
 
 
 RATES_URL = "https://open.er-api.com/v6/latest/USD"
@@ -235,11 +238,11 @@ These are not mistakes: a fact that only one of the articles states, a missing d
 you would have chosen differently. If one article is older than another, the newest development
 counts: a bill that one article calls passed by Congress was passed, even if another calls it proposed.
 
-Then answer for every story:
+Answer ONLY with the stories that have a real mistake. If there are none, return an empty list.
 - number: the story's number.
-- mistakes: each mistake you found, briefly, or "none".
-- headline and summary: the corrected text. Leave out what the articles do not support, and add
-  nothing from memory. Copy the text unchanged where it has no mistakes.
+- mistakes: each mistake you found, briefly.
+- headline and summary: the corrected text. Correct or leave out only what is wrong, and copy the
+  rest unchanged. Use only names and facts from the articles, never from memory.
 - supported: false only if the story is so wrong that it should not be printed.
 
 {listing}"""
@@ -250,7 +253,7 @@ def is_key_error(error):
     return error.code in (401, 403) or (error.code == 400 and "api key" in text)
 
 
-def ask_model(client, model, prompt, shape=Section):
+def ask_model(client, model, prompt, shape=Section, timeout=AI_TIMEOUT):
     """One try at one model. Returns (answer, whether the model itself is in trouble)."""
     try:
         response = client.models.generate_content(
@@ -259,6 +262,7 @@ def ask_model(client, model, prompt, shape=Section):
             config={
                 "response_mime_type": "application/json",
                 "response_json_schema": shape.model_json_schema(),
+                "http_options": {"timeout": timeout * 1000},
             },
         )
         return shape.model_validate_json(response.text or ""), False
@@ -362,39 +366,51 @@ def summarize(client, models, section, articles, deadline=float("inf")):
     raise SummaryFailed(section["name"])
 
 
-def check_stories(client, models, stories, deadline=float("inf")):
-    """Have the AI compare each story with its sources. If no model answers, the stories stay as they were."""
+def new_names(text, known):
+    """Capitalised words inside sentences of `text` that `known` doesn't contain."""
+    inside = re.findall(r"(?<=[^.!?\s\"“”'‘’]\s)[A-Z][\w-]+", text)
+    return {w for w in inside if w.lower() not in known.lower()}
+
+
+def ask_checker(client, models, stories, deadline):
+    """The corrections of the first model that answers, or None. A model that fails moves to the back."""
     prompt = build_check_prompt(stories)
-    answer = None
     for attempt in range(AI_ROUNDS * len(models)):
-        if answer or time.time() > deadline:
-            break
         if attempt and attempt % len(models) == 0:
-            time.sleep(RETRY_SECONDS)
-        model = models[0]  # one that fails moves to the back
-        answer, _ = ask_model(client, model, prompt, Check)
-        if not answer:
-            models.remove(model)
-            models.append(model)
-    if not answer:
-        print("    [!] not checked")
-        return stories
-    print(f"    checked by {model}")
+            time.sleep(CHECK_PAUSE)
+        if time.time() > deadline:
+            break
+        model = models[0]
+        answer, _ = ask_model(client, model, prompt, Check, CHECK_TIMEOUT)
+        if answer:
+            print(f"    {model} checked {len(stories)} stories")
+            return answer.stories
+        models.append(models.pop(0))
+    print(f"    [!] {len(stories)} stories were not checked")
+    return None
+
+
+def check_stories(client, models, stories, deadline=float("inf")):
+    """Have a stronger model compare each story with its sources. Corrects the stories in place, and
+    marks the ones to leave out. Whatever can't be checked stays as it was."""
     year = datetime.date.today().year
-    checked = {c.number: c for c in answer.stories}
-    result = []
-    for number, story in enumerate(stories, 1):
-        check = checked.get(number)
-        if check and (not check.supported or check.mistakes.strip(" .").lower() != "none"):
-            headline, summary = check.headline.strip(), drop_unsupported_numbers(check.summary, story["articles"], year)
-            if not check.supported or not headline or not summary or not in_english_letters(headline):
-                print(f"    removed: {story['headline']} ({check.mistakes})")
+    for start in range(0, len(stories), CHECK_BATCH):
+        batch = stories[start:start + CHECK_BATCH]
+        for check in ask_checker(client, models, batch, deadline) or []:
+            if not 1 <= check.number <= len(batch):
                 continue
-            if (headline, summary) != (story["headline"], story["summary"]):
+            story = batch[check.number - 1]
+            headline, summary = check.headline.strip(), drop_unsupported_numbers(check.summary, story["articles"], year)
+            known = " ".join([story["headline"], story["summary"]] + [f"{a['title']} {a['text']}" for a in story["articles"]])
+            if not check.supported:
+                story["removed"] = True
+                print(f"    removed: {story['headline']} ({check.mistakes})")
+            elif (not headline or not summary or not in_english_letters(headline)
+                  or numbers_in(headline) - numbers_in(known) or new_names(summary, known)):
+                print(f"    [!] ignored a correction that adds something new: {story['headline']}")
+            elif (headline, summary) != (story["headline"], story["summary"]):
                 print(f"    corrected: {story['headline']} ({check.mistakes})")
-            story = {**story, "headline": headline, "summary": summary}
-        result.append(story)
-    return result
+                story.update(headline=headline, summary=summary)
 
 
 def plain_headlines(articles, limit):
@@ -686,14 +702,13 @@ def build(config):
     now = datetime.datetime.now(ZoneInfo(config["timezone"]))
     deadline = time.time() + AI_BUDGET
     try:
-        checkers = list(models)  # its own order: checking starts with the best model again
         sections = [build_section(client, models, section, deadline) for section in config["sections"]]
         # Checking comes after all the writing, so a slow day costs the check and not whole sections.
         print("\nChecking the stories against their sources")
+        written = [story for section in sections if not section["note"] for story in section["stories"]]
+        check_stories(client, list(config["checkers"]), written, deadline)
         for section in sections:
-            if section["stories"] and not section["note"]:
-                print(f"  {section['name']}")
-                section["stories"] = check_stories(client, checkers, section["stories"], deadline)
+            section["stories"] = [story for story in section["stories"] if not story.get("removed")]
     except KeyRejected as e:
         sys.exit(f"\nThis key does NOT work. Google's answer: {e}\nMake a new one at https://aistudio.google.com/apikey")
     if not any(s["stories"] for s in sections):

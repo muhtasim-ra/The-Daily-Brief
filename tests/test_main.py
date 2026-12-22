@@ -167,7 +167,7 @@ def test_archive_cleanup_only_removes_old_editions(monkeypatch, tmp_path):
 
 def test_config_is_complete():
     config = main.load_config()
-    assert config["timezone"] and config["models"]
+    assert config["timezone"] and config["models"] and config["checkers"]
     for section in config["sections"]:
         assert set(section) - {"rates"} == set(SECTION)
         assert all(url.startswith("https://") for url in section["feeds"].values())
@@ -291,20 +291,29 @@ def checked(number, headline, summary="New text.", supported=True, mistakes="x")
 
 
 def test_the_check_corrects_and_removes_stories():
-    client = FakeClient(api_error(503), {"stories": [checked(1, "Right"), checked(2, "Two", supported=False),
-                                                     checked(3, "Three", "It was in 2025."),
-                                                     checked(4, "Reworded", mistakes="None.")]})
-    models = ["busy", "spare"]
-    result = main.check_stories(client, models, drafts("Wrong", "Two", "Three", "Fine", "Not answered"))
-    assert [(s["headline"], s["summary"]) for s in result] == [("Right", "New text."), ("Fine", "Old text."), ("Not answered", "Old text.")]
+    client = FakeClient(api_error(503), {"stories": [
+        checked(1, "Right"), checked(2, "Two", supported=False), checked(3, "Three", "It was in 2025."),
+        checked(4, "Four", "The bank's governor Ahsan Mansur spoke."), checked(9, "No such story")]})
+    models, stories = ["busy", "spare"], drafts("Wrong", "Two", "Three", "Four", "Fine")
+    main.check_stories(client, models, stories)
+    assert [s["headline"] for s in stories if s.get("removed")] == ["Two"]
+    assert (stories[0]["headline"], stories[0]["summary"]) == ("Right", "New text.")
+    assert all(s["summary"] == "Old text." for s in stories[1:])  # corrections may not bring in new facts
     assert models == ["spare", "busy"]
+
+
+def test_stories_are_checked_in_batches(monkeypatch):
+    monkeypatch.setattr(main, "CHECK_BATCH", 2)
+    client, stories = FakeClient({"stories": []}, {"stories": [checked(1, "Right")]}), drafts("One", "Two", "Wrong")
+    main.check_stories(client, ["m"], stories)
+    assert [s["headline"] for s in stories] == ["One", "Two", "Right"]
 
 
 def test_stories_stay_when_nobody_can_check_them():
     stories = drafts("One")
-    client = FakeClient(*[api_error(503)] * main.AI_ROUNDS * 2)
-    assert main.check_stories(client, ["first", "second"], stories) == stories
-    assert main.check_stories(FakeClient(), ["first"], stories, deadline=0) == stories
+    main.check_stories(FakeClient(*[api_error(503)] * main.AI_ROUNDS * 2), ["first", "second"], stories)
+    main.check_stories(FakeClient(), ["first"], stories, deadline=0)
+    assert stories == drafts("One")
 
 
 def test_text_with_bangla_letters_is_removed():
