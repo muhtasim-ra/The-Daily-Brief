@@ -5,6 +5,8 @@ name: Daily Brief
 on:
   schedule:
     - cron: "17 23 * * *" # 5:17 AM in Dhaka. GitHub can start it late, so this leaves time before 6.
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -38,9 +40,9 @@ jobs:
         if: steps.pages.outputs.on == 'true' || github.event_name == 'workflow_dispatch'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PYTHONUNBUFFERED: "1"
         run: |
           pip install -q -r requirements.txt
-          python main.py --check-key
           python main.py
           mkdir site && cp index.html site/
 
