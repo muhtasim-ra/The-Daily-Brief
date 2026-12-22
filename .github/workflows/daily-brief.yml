@@ -5,6 +5,8 @@ name: Daily Brief
 on:
   schedule:
     - cron: "17 23 * * *" # 5:17 AM in Dhaka. GitHub can start it late, so this leaves time before 6.
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
