@@ -280,3 +280,31 @@ def test_running_out_of_time_stops_asking_the_ai():
 def test_bangla_thousands_and_lakhs_in_words_are_understood():
     assert "19843" in main.numbers_in("এইচআইভি শনাক্ত ১৯ হাজার ৮৪৩ জন")
     assert "250000" in main.numbers_in("২ লাখ ৫০ হাজার টাকা")
+
+
+def drafts(*headlines):
+    return [{"headline": h, "summary": "Old text.", "articles": [article(1)], "sources": []} for h in headlines]
+
+
+def checked(number, headline, summary="New text.", supported=True):
+    return {"number": number, "mistakes": "x", "headline": headline, "summary": summary, "supported": supported}
+
+
+def test_the_check_corrects_and_removes_stories():
+    client = FakeClient(api_error(503), {"stories": [checked(1, "Right"), checked(2, "Two", supported=False),
+                                                     checked(3, "Three", "It was in 2025.")]})
+    models = ["busy", "spare"]
+    result = main.check_stories(client, models, drafts("Wrong", "Two", "Three", "Not answered"))
+    assert [(s["headline"], s["summary"]) for s in result] == [("Right", "New text."), ("Not answered", "Old text.")]
+    assert models == ["spare", "busy"]
+
+
+def test_stories_stay_when_nobody_can_check_them():
+    stories = drafts("One")
+    client = FakeClient(*[api_error(503)] * main.AI_ROUNDS * 2)
+    assert main.check_stories(client, ["first", "second"], stories) == stories
+    assert main.check_stories(FakeClient(), ["first"], stories, deadline=0) == stories
+
+
+def test_text_with_bangla_letters_is_removed():
+    assert main.drop_unsupported_numbers("Shops burned in Uজিরপুর. Can Çelik and José spoke.", [article(1)], 2026) == "Can Çelik and José spoke."
