@@ -30,6 +30,7 @@ OUTPUT_FILE = os.path.join(BASE_DIR, "index.html")
 ARCHIVE_DIR = os.path.join(BASE_DIR, "archives")
 
 ARCHIVE_DAYS = 30
+FIRST_ISSUE = datetime.date(2026, 12, 22)
 FEED_TIMEOUT = 20
 ARTICLES_PER_FEED = 15
 SPARE_STORIES = 3  # asked for on top, to replace stories that turn out to be repeats
@@ -508,7 +509,8 @@ def render(sections, now):
         date_long=f"{now:%A}, {now:%B} {now.day}, {now.year}",
         updated=f"{now:%H:%M}",
         built_at=int(now.timestamp()),
-        cover=next((s["photo"]["url"] for part in sections for s in part["stories"] if s.get("photo")), None),
+        issue=(now.date() - FIRST_ISSUE).days + 1,
+        site=load_config()["site"],
     )
 
 

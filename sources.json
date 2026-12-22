@@ -1,4 +1,5 @@
 {
+  "site": "https://muhtasim-ra.github.io/The-Daily-Brief/",
   "timezone": "Asia/Dhaka",
   "models": [
     "gemini-3.8-flash",
