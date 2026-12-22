@@ -53,7 +53,7 @@ def api_error(code, message="problem"):
 
 
 def reply(*id_lists):
-    return {"stories": [{"headline": f"H{i}", "summary": "S.", "article_ids": ids} for i, ids in enumerate(id_lists)]}
+    return {"stories": [{"headline": f"Unique{i} headline{i} number{i}", "summary": "S.", "article_ids": ids} for i, ids in enumerate(id_lists)]}
 
 
 @pytest.fixture(autouse=True)
@@ -167,16 +167,49 @@ def test_config_is_complete():
         assert all(url.startswith("https://") for url in section["feeds"].values())
 
 
-def wiki(mime="image/jpeg", props=None, image="A_b.jpg"):
-    page = {"title": "Oscar Piastri", "pageprops": props or {}}
+def wiki(mime="image/jpeg", props=None, image="A_b.jpg", wikidata=None):
+    page = {"title": "Oscar Piastri", "pageprops": {"wikibase_item": "Q1", **(props or {})}}
     if image:
         page["pageimage"] = image
-    info = {"mime": mime, "thumburl": "https://upload/a.jpg", "descriptionurl": "https://commons/A", "extmetadata": {
-        "Artist": {"value": "<a href='x'>Jo</a>"}, "LicenseShortName": {"value": "CC BY 4.0"},
-        "LicenseUrl": {"value": "https://cc/by"}}}
-    return lambda url, params=None: {"query": {
-        "redirects": [{"from": "O Piastri", "to": "Oscar Piastri"}],
-        "pages": [page if url == main.WIKIPEDIA_API else {"title": "File:A b.jpg", "imageinfo": [info]}]}}
+
+    def info(kind):
+        return [{"mime": kind, "thumburl": "https://upload/a.jpg", "descriptionurl": "https://commons/A", "extmetadata": {
+            "Artist": {"value": "<a href='x'>Jo</a>"}, "LicenseShortName": {"value": "CC BY 4.0"},
+            "LicenseUrl": {"value": "https://cc/by"}}}]
+
+    def answer(url, params=None):
+        if url == main.WIKIDATA_API:
+            claims = {"P18": [{"mainsnak": {"datavalue": {"value": wikidata}}}]} if wikidata else {}
+            return {"entities": {"Q1": {"claims": claims}}}
+        if url == main.WIKIPEDIA_API:
+            return {"query": {"redirects": [{"from": "O Piastri", "to": "Oscar Piastri"}], "pages": [page]}}
+        return {"query": {"pages": [{"title": "File:A b.jpg", "imageinfo": info(mime)},
+                                    {"title": "File:Office.jpg", "imageinfo": info("image/jpeg")}]}}
+    return answer
+
+
+def test_a_logo_is_replaced_by_the_wikidata_photo(monkeypatch):
+    monkeypatch.setattr(main, "get_json", wiki(mime="image/svg+xml", wikidata="Office.jpg"))
+    assert "Oscar Piastri" in main.find_photos(["Oscar Piastri"])
+
+
+@pytest.mark.parametrize("subject,expected", [
+    ("Oscar Piastri", True), ("McLaren", True), ("Lando Norris", False), ("Stock exchange", False), ("Max Verstappen", False)])
+def test_photo_subject_must_be_named_early_with_the_same_capitals(subject, expected):
+    story = {"headline": "Piastri talks to the Dhaka Stock Exchange", "summary": "The McLaren driver spoke. Max Verstappen did not."}
+    assert main.is_named_in(subject, story) is expected
+
+
+def test_repeats_are_dropped():
+    covered = ["Selim Barkat Elected New Chairman of Dhaka Stock Exchange", "14 Banks and Financial Institutions Hit by Cyberattacks"]
+    assert main.is_repeat("Bangladesh Bank Reports Cyberattacks on Twelve Banks and Financial Institutions", covered)
+    assert not main.is_repeat("Dhaka Stock Exchange Targets $200 Billion Market Capitalisation by 2031", covered)
+
+
+def test_a_thin_section_is_tried_on_the_next_model():
+    section = {**SECTION, "stories": 3}
+    client = FakeClient(reply([1]), reply([1], [1]))
+    assert len(main.summarize(client, ["lazy", "better"], section, [article(1)])) == 2
 
 
 def test_photo_has_credit_and_licence(monkeypatch):
