@@ -7,6 +7,8 @@
     <meta name="description" content="Today's {{ sections | map(attribute='name') | join(', ') }} news, in one short page.">
     <meta property="og:title" content="The Daily Brief">
     <meta property="og:description" content="Today's {{ sections | map(attribute='name') | join(', ') }} news, in one short page.">
+    {% if cover %}<meta property="og:image" content="{{ cover }}">
+    <meta name="twitter:card" content="summary_large_image">{% endif %}
     <meta name="theme-color" content="#fdfaf6">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,8 +32,20 @@
         #stale { background: #7a1f1f; color: #fff; text-align: center; padding: 10px 20px; }
         section { padding-top: 36px; }
         h2 { font-size: 1.7rem; border-bottom: 3px solid var(--rule); padding-bottom: 6px; margin-bottom: 20px; }
-        .stories { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 48px; }
-        .lead { grid-column: 1 / -1; padding-bottom: 24px; border-bottom: 1px solid var(--hair); }
+        .stories { display: grid; grid-template-columns: repeat(2, 1fr); gap: 36px 48px; }
+        .lead { grid-column: 1 / -1; padding-bottom: 28px; border-bottom: 1px solid var(--hair); }
+        .lead.pictured { display: grid; grid-template-columns: 1.15fr 1fr; gap: 0 36px; align-items: start; }
+        figure { margin: 0 0 14px; }
+        figure img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: center 20%; background: #ebe5da; }
+        .lead figure { margin: 0; }
+        .lead figure img { aspect-ratio: 3 / 2; }
+        figcaption { color: var(--soft); font-size: .8rem; line-height: 1.4; margin-top: 5px; overflow-wrap: anywhere; }
+        .rates { display: flex; flex-wrap: wrap; border: 1px solid var(--rule); margin: 0 0 6px; }
+        .rates div { flex: 1 1 0; min-width: 96px; padding: 12px 14px; text-align: center; border-left: 1px solid var(--hair); }
+        .rates div:first-child { border-left: 0; }
+        .rates dt { color: var(--soft); font-size: .92rem; }
+        .rates dd { margin: 2px 0 0; font-weight: 600; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+        .ratesnote { color: var(--soft); font-size: .85rem; margin: 0 0 24px; }
         h3 { font-size: 1.45rem; line-height: 1.2; text-wrap: balance; }
         .lead h3 { font-size: clamp(1.8rem, 4.5vw, 2.7rem); line-height: 1.1; }
         article p { margin: 10px 0 8px; max-width: 70ch; }
@@ -40,7 +54,7 @@
         .note { font-style: italic; color: var(--soft); margin: 0 0 20px; }
         footer { border-top: 4px double var(--rule); margin-top: 48px; padding: 20px 0 40px; color: var(--soft); font-size: .92rem; }
         footer ul { margin: 6px 0 0; padding-left: 20px; }
-        @media (max-width: 760px) { .page { padding: 0 18px; } nav { gap: 0 16px; font-size: .92rem; } .stories { grid-template-columns: 1fr; } }
+        @media (max-width: 760px) { .page { padding: 0 18px; } nav { gap: 0 16px; font-size: .92rem; } .stories, .lead.pictured { grid-template-columns: 1fr; } .lead figure { margin-bottom: 14px; } }
     </style>
 </head>
 <body>
@@ -60,12 +74,27 @@
             <section id="s{{ loop.index }}">
                 <h2>{{ section.name }}</h2>
                 {% if section.note %}<p class="note">{{ section.note }}</p>{% endif %}
+                {% if section.rates %}
+                <dl class="rates">
+                    {% for rate in section.rates.list %}<div><dt>1 {{ rate.name }}</dt><dd>৳{{ rate.value }}</dd></div>
+                    {% endfor %}
+                </dl>
+                <p class="ratesnote">Mid-market rates in {{ section.rates.to }}, {{ section.rates.date }}. Banks and money changers charge a different rate. <a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></p>
+                {% endif %}
                 <div class="stories">
                     {% for story in section.stories %}
-                    <article{% if loop.first %} class="lead"{% endif %}>
+                    <article class="{{ 'lead' if loop.first }} {{ 'pictured' if story.photo }}">
+                        {% if story.photo %}
+                        <figure>
+                            <img src="{{ story.photo.url }}" alt="{{ story.photo.subject }}" loading="lazy">
+                            <figcaption>File photo: {{ story.photo.subject }}. <a href="{{ story.photo.page }}" target="_blank" rel="noopener noreferrer">{{ story.photo.author }}</a>, {% if story.photo.license_url %}<a href="{{ story.photo.license_url }}" target="_blank" rel="noopener noreferrer">{{ story.photo.license }}</a>{% else %}{{ story.photo.license }}{% endif %}</figcaption>
+                        </figure>
+                        {% endif %}
+                        <div>
                         <h3>{{ story.headline }}</h3>
                         {% if story.summary %}<p>{{ story.summary }}</p>{% endif %}
                         <div class="sources">Read more: {% for source in story.sources %}<a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</div>
+                        </div>
                     </article>
                     {% endfor %}
                 </div>
@@ -73,7 +102,7 @@
             {% endfor %}
         </main>
         <footer>
-            Stories are chosen and summarized by AI from the linked articles, and can contain mistakes. Open the links to check anything important.
+            Stories are chosen and summarized by AI from the linked articles, and can contain mistakes. Open the links to check anything important. Photos are free-to-use file photos from Wikimedia Commons, cropped to fit. They show who or what a story is about, not the event itself.
             {% if sections | selectattr("problems") | list %}
             <div style="margin-top: 14px"><strong>Missing from today's paper</strong></div>
             <ul>

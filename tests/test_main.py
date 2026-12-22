@@ -162,5 +162,68 @@ def test_config_is_complete():
     config = main.load_config()
     assert config["timezone"] and config["models"]
     for section in config["sections"]:
-        assert set(SECTION) == set(section)
+        assert set(section) - {"rates"} == set(SECTION)
         assert all(url.startswith("https://") for url in section["feeds"].values())
+
+
+def wiki(mime="image/jpeg", props=None, image="A_b.jpg"):
+    page = {"title": "Oscar Piastri", "pageprops": props or {}}
+    if image:
+        page["pageimage"] = image
+    info = {"mime": mime, "thumburl": "https://upload/a.jpg", "descriptionurl": "https://commons/A", "extmetadata": {
+        "Artist": {"value": "<a href='x'>Jo</a>"}, "LicenseShortName": {"value": "CC BY 4.0"},
+        "LicenseUrl": {"value": "https://cc/by"}}}
+    return lambda url, params=None: {"query": {
+        "redirects": [{"from": "O Piastri", "to": "Oscar Piastri"}],
+        "pages": [page if url == main.WIKIPEDIA_API else {"title": "File:A b.jpg", "imageinfo": [info]}]}}
+
+
+def test_photo_has_credit_and_licence(monkeypatch):
+    monkeypatch.setattr(main, "get_json", wiki())
+    photo = main.find_photos(["O Piastri"])["O Piastri"]
+    assert (photo["subject"], photo["author"], photo["license"]) == ("Oscar Piastri", "Jo", "CC BY 4.0")
+
+
+@pytest.mark.parametrize("answer", [wiki(mime="image/svg+xml"), wiki(props={"disambiguation": ""}), wiki(image=None)])
+def test_logos_ambiguous_titles_and_missing_pictures_are_refused(monkeypatch, answer):
+    monkeypatch.setattr(main, "get_json", answer)
+    assert main.find_photos(["Oscar Piastri"]) == {}
+
+
+def test_photos_need_a_named_subject_and_are_not_repeated(monkeypatch):
+    monkeypatch.setattr(main, "find_photos", lambda subjects: {s: {"page": s} for s in subjects})
+    stories = [{"headline": "Piastri wins", "summary": "Oscar Piastri won.", "photo_subjects": [s, "Oscar Piastri"]}
+               for s in ("Lando Norris", "Max Verstappen")]
+    main.add_photos(stories)
+    assert [s["photo"] for s in stories] == [{"page": "Oscar Piastri"}, None]
+
+
+def test_a_photo_service_failure_leaves_the_story_without_a_photo(monkeypatch):
+    def fail(url, params=None):
+        raise requests.ConnectionError()
+    monkeypatch.setattr(main, "get_json", fail)
+    stories = [{"headline": "Oscar Piastri wins", "summary": "", "photo_subjects": ["Oscar Piastri"]}]
+    main.add_photos(stories)
+    assert stories[0]["photo"] is None
+    assert main.fetch_rates({"to": "BDT", "from": ["USD"]}) is None
+
+
+def test_rates_are_taka_per_foreign_unit(monkeypatch):
+    monkeypatch.setattr(main, "get_json", lambda url: {
+        "time_last_update_unix": 1797897751, "rates": {"USD": 1, "BDT": 125.0, "EUR": 0.8, "SAR": 3.75}})
+    rates = main.fetch_rates({"to": "BDT", "from": ["USD", "EUR", "SAR"]})
+    assert [r["value"] for r in rates["list"]] == ["125.00", "156.25", "33.33"]
+    assert rates["date"] == "22 December 2026"
+
+
+def test_bangla_digits_count_as_the_same_number():
+    source = {**article(1), "text": "২০২৪ সালে ১,২৫০ জন"}
+    text = "In 2024 there were 1,250 people."
+    assert main.drop_unsupported_numbers(text, [source], 2026) == text
+
+
+def test_running_out_of_time_stops_asking_the_ai():
+    client = FakeClient()
+    with pytest.raises(main.SummaryFailed):
+        main.summarize(client, ["m"], SECTION, [article(1)], deadline=0)
+    assert client.calls == []

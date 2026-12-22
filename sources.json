@@ -1,12 +1,17 @@
 {
   "timezone": "Asia/Dhaka",
-  "models": ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.1-flash-lite"],
+  "models": [
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.1-flash-lite"
+  ],
   "sections": [
     {
-      "name": "International Politics",
-      "stories": 5,
+      "name": "World",
+      "stories": 7,
       "max_age_hours": 30,
-      "focus": "relations between countries, diplomacy, wars and peace talks, elections and changes of government, sanctions, and international bodies such as the UN. Leave out crime, accidents, weather, celebrity and purely local stories.",
+      "focus": "the biggest news of the day anywhere on the planet, whatever the subject: wars and diplomacy, elections, disasters, the economy, science, health and climate. Choose what matters to the most people, and cover several regions instead of one conflict. Leave out Bangladesh (it has its own section), sport, product launches, celebrity news and stories that matter to only one country.",
       "feeds": {
         "BBC": "https://feeds.bbci.co.uk/news/world/rss.xml",
         "Al Jazeera": "https://www.aljazeera.com/xml/rss/all.xml",
@@ -14,7 +19,43 @@
         "The New York Times": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
         "The Wall Street Journal": "https://feeds.content.dowjones.io/public/rss/RSSWorldNews",
         "CBS News": "https://www.cbsnews.com/latest/rss/world",
-        "Fox News": "https://moxie.foxnews.com/google-publisher/world.xml"
+        "Fox News": "https://moxie.foxnews.com/google-publisher/world.xml",
+        "France 24": "https://www.france24.com/en/rss"
+      }
+    },
+    {
+      "name": "Bangladesh",
+      "stories": 7,
+      "max_age_hours": 30,
+      "focus": "news about Bangladesh only: politics and government, courts, the economy, education, public safety, weather, health and society. Prefer news of national importance. Some articles are in Bangla. Always write in English.",
+      "feeds": {
+        "Prothom Alo": "https://www.prothomalo.com/feed/",
+        "Prothom Alo English": "https://en.prothomalo.com/feed/",
+        "The Daily Star": "https://www.thedailystar.net/news/bangladesh/rss.xml",
+        "The Business Standard": "https://www.tbsnews.net/bangladesh/rss.xml",
+        "BBC Bangla": "https://feeds.bbci.co.uk/bengali/rss.xml"
+      }
+    },
+    {
+      "name": "Business",
+      "stories": 5,
+      "max_age_hours": 30,
+      "rates": {
+        "to": "BDT",
+        "from": [
+          "USD",
+          "EUR",
+          "SAR"
+        ]
+      },
+      "focus": "companies, markets, trade, prices, jobs, banks and economic policy, both worldwide and in Bangladesh. Include at least one Bangladesh story when there is an important one.",
+      "feeds": {
+        "The Daily Star": "https://www.thedailystar.net/business/rss.xml",
+        "The Business Standard": "https://www.tbsnews.net/economy/rss.xml",
+        "BBC": "https://feeds.bbci.co.uk/news/business/rss.xml",
+        "CNBC": "https://www.cnbc.com/id/100727362/device/rss/rss.html",
+        "The New York Times": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
+        "The Wall Street Journal": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain"
       }
     },
     {
@@ -43,7 +84,7 @@
     },
     {
       "name": "Formula 1",
-      "stories": 4,
+      "stories": 5,
       "max_age_hours": 48,
       "focus": "Formula 1 only: races, qualifying, drivers, teams, car development and rules. Leave out other racing series unless the story is about an F1 driver or team.",
       "feeds": {
