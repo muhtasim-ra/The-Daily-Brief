@@ -145,6 +145,7 @@ def test_page_escapes_text_and_lists_missing_feeds():
 def test_nothing_collected_keeps_the_last_page(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "x")
     monkeypatch.setattr(main, "fetch_section", lambda s: ([], ["A returned no stories"]))
+    monkeypatch.setattr(main, "fetch_rates", lambda wanted: None)
     monkeypatch.setattr(main, "save", lambda *a: pytest.fail("page was overwritten"))
     with pytest.raises(SystemExit):
         main.build(main.load_config())
