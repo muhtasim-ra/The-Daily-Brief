@@ -1,0 +1,68 @@
+name: Daily Brief
+
+# Builds the paper every morning and publishes it with GitHub Pages.
+# Nothing is published until Pages is turned on: Settings > Pages > Source > GitHub Actions.
+on:
+  schedule:
+    - cron: "17 23 * * *" # 5:17 AM in Dhaka. GitHub can start it late, so this leaves time before 6.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-brief
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      pages: ${{ steps.pages.outputs.on }}
+    steps:
+      - name: See whether Pages is turned on
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "on=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.pages.outputs.on == 'true' || github.event_name == 'workflow_dispatch'
+      - uses: actions/setup-python@v7
+        if: steps.pages.outputs.on == 'true' || github.event_name == 'workflow_dispatch'
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Build the paper
+        if: steps.pages.outputs.on == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          pip install -q -r requirements.txt
+          python main.py --check-key
+          python main.py
+          mkdir site && cp index.html site/
+
+      - name: Say that nothing was published
+        if: steps.pages.outputs.on != 'true'
+        run: echo "Pages is off, so nothing was published. Turn it on under Settings > Pages > Source > GitHub Actions." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.pages.outputs.on == 'true'
+        with:
+          path: site
+
+  publish:
+    needs: build
+    if: needs.build.outputs.pages == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

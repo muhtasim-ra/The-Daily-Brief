@@ -13,3 +13,6 @@ Thumbs.db
 
 # If models.txt contains model lists or temporary output
 models.txt
+
+daily_brief.log
+.pytest_cache/

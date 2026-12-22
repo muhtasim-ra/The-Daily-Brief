@@ -1,0 +1,54 @@
+name: Tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -q -r requirements-dev.txt
+      - run: python -m pytest -q
+
+      - name: Windows setup creates the daily task
+        if: runner.os == 'Windows'
+        shell: cmd
+        env:
+          GEMINI_API_KEY: not-a-real-key
+        run: |
+          call setup_task.bat || exit /b 1
+          schtasks /query /tn "The Daily Brief Aggregator" /v /fo list || exit /b 1
+          schtasks /delete /tn "The Daily Brief Aggregator" /f
+
+      - name: A wrong key is reported as wrong
+        shell: bash
+        env:
+          GEMINI_API_KEY: not-a-real-key
+        run: |
+          python main.py --check-key 2>&1 | tee out.txt || true
+          grep -q "does NOT work" out.txt
+
+  feeds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - run: python main.py --check-feeds

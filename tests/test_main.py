@@ -1,0 +1,147 @@
+import datetime
+import json
+import os
+import time
+from email.utils import formatdate
+from types import SimpleNamespace
+
+import pytest
+import requests
+from google.genai import errors
+
+import main
+
+SECTION = {"name": "Technology", "stories": 2, "max_age_hours": 30, "focus": "tech.", "feeds": {"A": "https://a/", "B": "https://b/"}}
+
+
+def article(n, source="A"):
+    return {"source": source, "title": f"T{n}", "text": f"body {n}", "link": f"https://a/{n}", "published": 0}
+
+
+def feed(*items):
+    body = "".join(
+        f"<item><title>{t}</title><link>{link}</link><description>{d}</description>"
+        + (f"<pubDate>{formatdate(when)}</pubDate>" if when else "") + "</item>"
+        for t, link, d, when in items)
+    return f'<rss version="2.0"><channel><title>x</title>{body}</channel></rss>'.encode()
+
+
+def serve(monkeypatch, content, status=200):
+    def get(url, **kwargs):
+        response = requests.Response()
+        response.status_code, response._content = status, content
+        return response
+    monkeypatch.setattr(main.requests, "get", get)
+
+
+class FakeClient:
+    """Plays back a list of answers: a dict is a model reply, an exception is raised."""
+    def __init__(self, *answers):
+        self.answers, self.calls = list(answers), []
+        self.models = self
+
+    def generate_content(self, model, contents, config=None):
+        self.calls.append(model)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return SimpleNamespace(text=answer if isinstance(answer, str) else json.dumps(answer))
+
+
+def api_error(code, message="problem"):
+    return errors.APIError(code, {"error": {"code": code, "message": message, "status": "X"}})
+
+
+def reply(*id_lists):
+    return {"stories": [{"headline": f"H{i}", "summary": "S.", "article_ids": ids} for i, ids in enumerate(id_lists)]}
+
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    monkeypatch.setattr(main.time, "sleep", lambda s: None)
+
+
+def test_only_fresh_dated_web_stories_are_kept(monkeypatch):
+    now = time.time()
+    serve(monkeypatch, feed(
+        ("Fresh", "https://a/1", "&lt;p&gt;Hello &amp;amp; bye&lt;/p&gt;", now - 3600),
+        ("Old", "https://a/2", "x", now - 40 * 3600),
+        ("Undated", "https://a/3", "x", None),
+        ("Bad link", "javascript:alert(1)", "x", now)))
+    articles, problem = main.fetch_feed("A", "https://a/", 30)
+    assert [a["title"] for a in articles] == ["Fresh"]
+    assert articles[0]["text"] == "Hello & bye"
+    assert problem is None
+
+
+@pytest.mark.parametrize("content,status,expected", [
+    (b"gone", 404, "error 404"),
+    (b"<html>not a feed</html>", 200, "no stories"),
+    (feed(("Old", "https://a/1", "x", 1_600_000_000)), 200, "last 30 hours"),
+    (feed(("Undated", "https://a/1", "x", None)), 200, "no story dates"),
+])
+def test_broken_feeds_are_reported(monkeypatch, content, status, expected):
+    serve(monkeypatch, content, status)
+    articles, problem = main.fetch_feed("A", "https://a/", 30)
+    assert articles == [] and expected in problem
+
+
+def test_links_come_from_the_feeds_and_unsourced_stories_are_dropped():
+    client = FakeClient(reply([1, 99], [42], [2]))
+    stories = main.summarize(client, ["m"], SECTION, [article(1), article(2, "B")])
+    assert [s["sources"] for s in stories] == [
+        [{"name": "A", "url": "https://a/1"}], [{"name": "B", "url": "https://a/2"}]]
+
+
+def test_retries_then_falls_back_to_the_next_model():
+    client = FakeClient(api_error(503), "not json", api_error(429), reply([1]))
+    assert main.summarize(client, ["first", "second"], SECTION, [article(1)])
+    assert client.calls == ["first"] * 3 + ["second"]
+
+
+@pytest.mark.parametrize("error", [api_error(400, "API key not valid."), api_error(403)])
+def test_rejected_key_stops_at_once(error):
+    client = FakeClient(error)
+    with pytest.raises(main.KeyRejected):
+        main.summarize(client, ["first", "second"], SECTION, [article(1)])
+
+
+def test_ai_failure_shows_agency_headlines_with_a_note(monkeypatch):
+    monkeypatch.setattr(main, "fetch_section", lambda s: ([article(1), article(2), article(3, "B")], []))
+    result = main.build_section(FakeClient(api_error(404)), ["m"], SECTION)
+    assert [s["headline"] for s in result["stories"]] == ["T1", "T3"]
+    assert "AI summary failed" in result["note"]
+
+
+def test_page_escapes_text_and_lists_missing_feeds():
+    page = main.render([{
+        "name": "Technology", "note": None, "problems": ["Wired answered with error 500"],
+        "stories": [{"headline": "<script>alert(1)</script>", "summary": "s", "sources": [{"name": "A", "url": "https://a/1"}]}],
+    }], datetime.datetime(2026, 12, 22, 6, 5, tzinfo=datetime.timezone.utc))
+    assert "<script>alert(1)" not in page
+    assert "Tuesday, December 22, 2026" in page
+    assert "Wired answered with error 500" in page
+
+
+def test_nothing_collected_keeps_the_last_page(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setattr(main, "fetch_section", lambda s: ([], ["A returned no stories"]))
+    monkeypatch.setattr(main, "save", lambda *a: pytest.fail("page was overwritten"))
+    with pytest.raises(SystemExit):
+        main.build(main.load_config())
+
+
+def test_archive_cleanup_only_removes_old_editions(monkeypatch, tmp_path):
+    monkeypatch.setattr(main, "ARCHIVE_DIR", str(tmp_path))
+    for name in ("brief_2026-11-01.html", "brief_2026-12-20.html", "notes.txt"):
+        (tmp_path / name).write_text("x")
+    main.cleanup_old_archives(datetime.date(2026, 12, 22))
+    assert sorted(os.listdir(tmp_path)) == ["brief_2026-12-20.html", "notes.txt"]
+
+
+def test_config_is_complete():
+    config = main.load_config()
+    assert config["timezone"] and config["models"]
+    for section in config["sections"]:
+        assert set(SECTION) == set(section)
+        assert all(url.startswith("https://") for url in section["feeds"].values())
