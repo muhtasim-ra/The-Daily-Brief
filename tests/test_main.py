@@ -363,8 +363,8 @@ def test_pages_are_read_only_where_the_site_allows_it(monkeypatch, robots, statu
 def test_stories_are_rewritten_from_fuller_articles(monkeypatch):
     monkeypatch.setattr(main, "read_articles", lambda articles: articles[0].update(full=True, text="Only 40 people came."))
     stories = drafts("One", "Two")
-    client = FakeClient(api_error(503), {"stories": [{"number": 1, "headline": "Better", "summary": "Only 40 people came."}]})
-    main.rewrite_stories(client, ["busy", "spare"], stories)
+    client = FakeClient(api_error(503), {"stories": []}, {"stories": [{"number": 1, "headline": "Better", "summary": "Only 40 people came."}]})
+    main.rewrite_stories(client, ["busy", "lazy", "spare"], stories)
     assert [(s["headline"], s["summary"]) for s in stories] == [("Better", "Only 40 people came."), ("Two", "Old text.")]
 
 
@@ -372,3 +372,8 @@ def test_a_story_uses_few_reports():
     story = main.Story(headline="H", summary="S.", article_ids=[1, 2, 3, 4, 5], photo_subjects=[])
     result = main.attach_sources([story], [article(n, f"S{n}") for n in range(1, 6)], 1)
     assert [s["name"] for s in result[0]["sources"]] == ["S1", "S2", "S3"]
+
+
+def test_south_asian_number_groups_are_written_the_international_way():
+    source = {**article(1), "text": "১,৩৪,৩৪০ ডলার"}
+    assert main.drop_unsupported_numbers("They cost 1,34,340 dollars, not 1,250,000.", [{**source, "title": "1250000"}], 2026) == "They cost 134,340 dollars, not 1,250,000."

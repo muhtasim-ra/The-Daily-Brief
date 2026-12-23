@@ -384,6 +384,7 @@ def numbers_in(text):
 def drop_unsupported_numbers(summary, articles, year):
     """Remove sentences with a year or number that none of the story's articles contain."""
     known = numbers_in(" ".join(f"{a['title']} {a['text']}" for a in articles)) | {str(year)}
+    summary = re.sub(r"\b\d{1,2}(,\d\d)+,\d{3}\b", lambda n: f"{int(n[0].replace(',', '')):,}", summary)  # 1,34,340 is 134,340
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z\"'“‘])", summary.strip())
     return " ".join(s for s in sentences if numbers_in(s) <= known and in_english_letters(s)
                     and money_ranges(s) <= money_ranges(" ".join(f"{a['title']}. {a['text']}" for a in articles)))
@@ -498,7 +499,7 @@ def rewrite_stories(client, models, stories, deadline=float("inf")):
         if in_trouble:
             models.remove(model)
             models.append(model)
-        if answer:
+        if answer and answer.stories:
             numbered = dict(enumerate(stories, 1))
             done = [change_story(numbered[new.number], new.headline, new.summary)
                     for new in answer.stories if new.number in numbered]
