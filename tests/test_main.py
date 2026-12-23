@@ -294,12 +294,11 @@ def test_the_check_corrects_and_removes_stories():
     client = FakeClient(api_error(503), {"stories": [
         checked(1, "Right"), checked(2, "Two", supported=False), checked(3, "Three", "It was in 2025."),
         checked(4, "Four", "The bank's governor Ahsan Mansur spoke."), checked(9, "No such story")]})
-    models, stories = ["busy", "spare"], drafts("Wrong", "Two", "Three", "Four", "Fine")
-    main.check_stories(client, models, stories)
+    stories = drafts("Wrong", "Two", "Three", "Four", "Fine")
+    main.check_stories(client, ["busy", "spare"], stories)
     assert [s["headline"] for s in stories if s.get("removed")] == ["Two"]
     assert (stories[0]["headline"], stories[0]["summary"]) == ("Right", "New text.")
     assert all(s["summary"] == "Old text." for s in stories[1:])  # corrections may not bring in new facts
-    assert models == ["spare", "busy"]
 
 
 def test_stories_are_checked_in_batches(monkeypatch):
@@ -309,9 +308,17 @@ def test_stories_are_checked_in_batches(monkeypatch):
     assert [s["headline"] for s in stories] == ["One", "Two", "Right"]
 
 
+def test_the_first_stories_are_tried_again_until_a_model_takes_them(monkeypatch):
+    monkeypatch.setattr(main, "CHECK_BATCH", 1)
+    client = FakeClient(*[api_error(429)] * 6, {"stories": [checked(1, "First right")]}, {"stories": []})
+    stories = drafts("First", "Second")
+    main.check_stories(client, ["a", "b"], stories)
+    assert [s["headline"] for s in stories] == ["First right", "Second"]
+
+
 def test_stories_stay_when_nobody_can_check_them():
     stories = drafts("One")
-    main.check_stories(FakeClient(*[api_error(503)] * main.AI_ROUNDS * 2), ["first", "second"], stories)
+    main.check_stories(FakeClient(*[api_error(429)] * main.CHECK_FAILURES), ["first", "second"], stories)
     main.check_stories(FakeClient(), ["first"], stories, deadline=0)
     assert stories == drafts("One")
 
@@ -332,3 +339,36 @@ def test_an_invented_money_range_is_removed():
     text = "Musk gave shares. Deposits reached $13 billion to $20 billion. Reports vary between $13 billion and $20 billion."
     assert main.drop_unsupported_numbers(text, [source], 2026) == "Musk gave shares."
     assert main.drop_unsupported_numbers("It costs $13 to $20 billion.", [{**source, "text": "Cost: $13 billion to $20 billion"}], 2026)
+
+
+PAGE = "<html><body><article>" + "<p>The council met on Monday and approved the new bridge over the river.</p>" * 5 + "</article></body></html>"
+
+
+@pytest.mark.parametrize("robots, status, page, fuller", [
+    ("", 200, PAGE, True), ("", 404, PAGE, True), ("", 403, PAGE, False),
+    ("User-agent: Google-Extended\nDisallow: /", 200, PAGE, False), ("User-agent: *\nDisallow: /", 200, PAGE, False),
+    ("", 200, PAGE + '<script>{"isAccessibleForFree": false}</script>', False)])
+def test_pages_are_read_only_where_the_site_allows_it(monkeypatch, robots, status, page, fuller):
+    def get(url, **kwargs):
+        response = requests.Response()
+        is_robots = url.endswith("/robots.txt")
+        response.status_code, response._content = (status, robots.encode()) if is_robots else (200, page.encode())
+        return response
+    monkeypatch.setattr(main.requests, "get", get)
+    a = article(1)
+    main.read_articles([a])
+    assert ("approved the new bridge" in a["text"]) == fuller
+
+
+def test_stories_are_rewritten_from_fuller_articles(monkeypatch):
+    monkeypatch.setattr(main, "read_articles", lambda articles: articles[0].update(full=True, text="Only 40 people came."))
+    stories = drafts("One", "Two")
+    client = FakeClient(api_error(503), {"stories": [{"number": 1, "headline": "Better", "summary": "Only 40 people came."}]})
+    main.rewrite_stories(client, ["busy", "spare"], stories)
+    assert [(s["headline"], s["summary"]) for s in stories] == [("Better", "Only 40 people came."), ("Two", "Old text.")]
+
+
+def test_a_story_uses_few_reports():
+    story = main.Story(headline="H", summary="S.", article_ids=[1, 2, 3, 4, 5], photo_subjects=[])
+    result = main.attach_sources([story], [article(n, f"S{n}") for n in range(1, 6)], 1)
+    assert [s["name"] for s in result[0]["sources"]] == ["S1", "S2", "S3"]

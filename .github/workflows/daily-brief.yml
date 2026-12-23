@@ -4,7 +4,7 @@ name: Daily Brief
 # Nothing is published until Pages is turned on: Settings > Pages > Source > GitHub Actions.
 on:
   schedule:
-    - cron: "17 23 * * *" # 5:17 AM in Dhaka. GitHub can start it late, so this leaves time before 6.
+    - cron: "17 20 * * *" # 2:17 AM in Dhaka. GitHub has started it four hours late, so this leaves time.
   push:
     branches: [main]
   workflow_dispatch:
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     outputs:
       pages: ${{ steps.pages.outputs.on }}
     steps:

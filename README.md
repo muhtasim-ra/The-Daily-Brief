@@ -8,6 +8,7 @@ Each reader picks the topics they want and sees only those. The choice is saved 
 
 - Only fresh stories are used: the last 30 hours, or 48 for quieter topics such as Science and Formula 1.
 - Every "Read more" link comes from the feed itself, never from the AI.
+- The AI reads more of an article than the feed gives, but only where the site's robots.txt allows it and the article is free. Each story uses at most three reports.
 - Photos are free-to-use file photos from Wikimedia Commons, with credit. News agencies' own photos are not used, because they need permission.
 - The page is laid out like an old printed newspaper, with black-and-white photos. `share.png` is the preview picture that LinkedIn and X show with the link.
 - After writing, a stronger AI model compares every story with its source articles and corrects or removes what they do not support. It may not add new names or numbers. The models are listed under `checkers` in `sources.json`.
@@ -51,7 +52,7 @@ GitHub can build the paper every morning and publish it as a web page. **The pag
 3. In **Settings > Pages**, set **Source** to **GitHub Actions**. This turns publishing on.
 4. Run the workflow again, or wait for the next morning.
 
-It starts around 5:17 AM Dhaka time. GitHub pauses scheduled runs in a public repository after 60 days without activity and emails you first. You can turn them back on in the Actions tab.
+It is planned for 2:17 AM Dhaka time, because GitHub sometimes starts it hours late. GitHub pauses scheduled runs in a public repository after 60 days without activity and emails you first. You can turn them back on in the Actions tab.
 
 ## Change what it covers
 
