@@ -167,7 +167,7 @@ def test_archive_cleanup_only_removes_old_editions(monkeypatch, tmp_path):
 
 def test_config_is_complete():
     config = main.load_config()
-    assert config["timezone"] and config["models"]
+    assert config["timezone"] and config["models"] and config["checkers"]
     for section in config["sections"]:
         assert set(section) - {"rates"} == set(SECTION)
         assert all(url.startswith("https://") for url in section["feeds"].values())
@@ -280,3 +280,55 @@ def test_running_out_of_time_stops_asking_the_ai():
 def test_bangla_thousands_and_lakhs_in_words_are_understood():
     assert "19843" in main.numbers_in("এইচআইভি শনাক্ত ১৯ হাজার ৮৪৩ জন")
     assert "250000" in main.numbers_in("২ লাখ ৫০ হাজার টাকা")
+
+
+def drafts(*headlines):
+    return [{"headline": h, "summary": "Old text.", "articles": [article(1)], "sources": []} for h in headlines]
+
+
+def checked(number, headline, summary="New text.", supported=True, mistakes="x"):
+    return {"number": number, "mistakes": mistakes, "headline": headline, "summary": summary, "supported": supported}
+
+
+def test_the_check_corrects_and_removes_stories():
+    client = FakeClient(api_error(503), {"stories": [
+        checked(1, "Right"), checked(2, "Two", supported=False), checked(3, "Three", "It was in 2025."),
+        checked(4, "Four", "The bank's governor Ahsan Mansur spoke."), checked(9, "No such story")]})
+    models, stories = ["busy", "spare"], drafts("Wrong", "Two", "Three", "Four", "Fine")
+    main.check_stories(client, models, stories)
+    assert [s["headline"] for s in stories if s.get("removed")] == ["Two"]
+    assert (stories[0]["headline"], stories[0]["summary"]) == ("Right", "New text.")
+    assert all(s["summary"] == "Old text." for s in stories[1:])  # corrections may not bring in new facts
+    assert models == ["spare", "busy"]
+
+
+def test_stories_are_checked_in_batches(monkeypatch):
+    monkeypatch.setattr(main, "CHECK_BATCH", 2)
+    client, stories = FakeClient({"stories": []}, {"stories": [checked(1, "Right")]}), drafts("One", "Two", "Wrong")
+    main.check_stories(client, ["m"], stories)
+    assert [s["headline"] for s in stories] == ["One", "Two", "Right"]
+
+
+def test_stories_stay_when_nobody_can_check_them():
+    stories = drafts("One")
+    main.check_stories(FakeClient(*[api_error(503)] * main.AI_ROUNDS * 2), ["first", "second"], stories)
+    main.check_stories(FakeClient(), ["first"], stories, deadline=0)
+    assert stories == drafts("One")
+
+
+def test_text_with_bangla_letters_is_removed():
+    assert main.drop_unsupported_numbers("Shops burned in Uজিরপুর. Can Çelik and José spoke.", [article(1)], 2026) == "Can Çelik and José spoke."
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("One. Two referenced child [&#8230;]", "One."), ("One. Two [...]", "One."), ("Only half a sentence...", "Only half a sentence"),
+    ("One. Two.", "One. Two."), ("A. " + "b" * 2000, "A.")])
+def test_a_cut_off_sentence_is_left_out(text, expected):
+    assert main.entry_text({"summary": text}) == expected
+
+
+def test_an_invented_money_range_is_removed():
+    source = {**article(1), "text": "Shares worth $2 billion. Deposits reached $13 billion, and the pledge could top $20 billion."}
+    text = "Musk gave shares. Deposits reached $13 billion to $20 billion. Reports vary between $13 billion and $20 billion."
+    assert main.drop_unsupported_numbers(text, [source], 2026) == "Musk gave shares."
+    assert main.drop_unsupported_numbers("It costs $13 to $20 billion.", [{**source, "text": "Cost: $13 billion to $20 billion"}], 2026)

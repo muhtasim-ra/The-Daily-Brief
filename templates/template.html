@@ -44,6 +44,7 @@
                     border-top: 4px solid var(--ink); border-bottom: 1px solid var(--ink); position: relative; }
         .dateline::before { content: ""; position: absolute; left: 0; right: 0; top: 2px; border-top: 1px solid var(--ink); }
         .dateline span:nth-child(2) { font-weight: 700; }
+        .phone { display: none; }
         nav { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 26px; padding: 4px 0; border-bottom: 1px solid var(--ink); }
         nav a, #change { padding: 8px 0; font-variant: small-caps; font-size: 1.12rem; }
         nav a { text-decoration: none; }
@@ -108,6 +109,7 @@
             header { padding-top: 18px; }
             .plate { display: block; }
             .ear { display: none; }
+            .phone { display: inline; }
             .dateline { justify-content: center; text-align: center; }
             nav { gap: 0 18px; }
             .stories { columns: 1; }
@@ -130,10 +132,10 @@
             <div class="plate">
                 <div class="ear">{{ sections | length }} topics.<br>Read only yours.</div>
                 <h1>The Daily Brief</h1>
-                <div class="ear">Printed daily.<br>Price: nothing.</div>
+                <div class="ear">Printed daily.<br>Price: Invaluable AI&nbsp;Tokens</div>
             </div>
-            <div class="motto">The news you choose, and nothing else</div>
-            <div class="dateline"><span>Vol. 1, No. {{ issue }}</span><span>{{ date_long }}</span><span>Updated {{ updated }}</span></div>
+            <div class="motto">Part of the world you want to see</div>
+            <div class="dateline"><span>Vol. 1, No. {{ issue }}</span><span>{{ date_long }}</span><span>Updated {{ updated }}</span><span class="phone">Price: Invaluable AI Tokens</span></div>
         </header>
         <form id="picker" hidden>
             <h2 id="pick-title" tabindex="-1">Choose the News You Wish to Read</h2>
